@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Central de TI ITS</title>
+<meta name="claude:search" content="Sistema interno de TI com login, que reúne o controle de manutenção preventiva e corretiva de computadores e o inventário de equipamentos com cadastro de patrimônio e etiquetas com QR code. Tem painel de indicadores, abas, menu e botão voltar. Parecido com um sistema de ordens de serviço e controle patrimonial.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: preciso, de oficina técnica — ficha de ordem de serviço e livro de patrimônio
+   IDEA: a bancada de TI: uma pasta com divisórias (abas) para OS, inventário e etiquetas
+   PICTURE: o próprio sistema — painel, formulários e a etiqueta real em tamanho
+   COLOUR/TYPE: faixa cobalto, branco, preto, zonas #eef2ff; Space Grotesk + Inter
+   LAYOUT: barra superior com voltar/menu, abas, coluna de até 1100px */
+:root{color-scheme:light dark;--bg:light-dark(#f6f7fb,#0a0d18);--card:light-dark(#fff,#121728);--ink:light-dark(#0d1020,#e8ebf7);--mut:light-dark(#5a6178,#9aa2bd);--line:light-dark(#d9deec,#262d45);--zone:light-dark(#eef2ff,#161d38);--blue:light-dark(#1240e0,#5b80ff);--on:#fff;--err:light-dark(#c4122f,#ff6b81);--ok:light-dark(#0b7a4b,#4fd39a);--warn:light-dark(#9a5b00,#ffc266)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0;line-height:1.1;text-wrap:balance}
+button,input,select,textarea{font:inherit}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(4vw,16px)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#login{min-height:100vh;display:grid;place-items:center;padding:24px;background:#1240e0}
+.lcard{background:var(--card);border-radius:16px;padding:clamp(22px,4vw,36px);width:min(420px,100%);box-shadow:0 20px 50px rgba(0,0,30,.35)}
+.lcard h1{font-size:30px;margin-bottom:4px}
+.lcard .lsub{color:var(--mut);margin:0 0 18px}
+.lmark{display:inline-grid;place-items:center;width:52px;height:52px;border-radius:12px;background:#1240e0;color:#fff;font:700 20px "Space Grotesk";margin-bottom:14px}
+</style>
+<section id="login">
+  <form class="lcard" id="lform" novalidate>
+    <div class="lmark">ITS</div>
+    <h1>Central de TI</h1>
+    <p class="lsub">Manutenção, inventário e etiquetas em um só lugar.</p>
+    <div class="q"><label for="luser">Usuário</label><select id="luser"><option>Braulio</option><option>Mateus</option><option>Administrador</option></select></div>
+    <div class="q"><label for="lpass">Senha</label><input type="password" id="lpass" inputmode="numeric" autocomplete="current-password"></div>
+    <p class="err" id="lerr" style="display:none">Senha incorreta.</p>
+    <div class="nav"><span></span><button class="btn pri" type="submit">Entrar</button></div>
+  </form>
+</section>
+
+<style>
+.top{background:#1240e0;color:#fff;position:sticky;top:0;z-index:20}
+.bar1{display:flex;align-items:center;gap:10px;padding:10px 0}
+.ib{background:rgba(255,255,255,.14);border:0;color:#fff;min-height:44px;min-width:44px;padding:0 14px;border-radius:10px;cursor:pointer;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.ib:disabled{opacity:.4;cursor:default}
+.brand{flex:1;display:flex;flex-direction:column;line-height:1.15}
+.brand b{font:700 19px "Space Grotesk"}
+.brand span{font-size:13px;opacity:.85}
+.menu{position:absolute;right:max(4vw,16px);top:62px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,30,.25);padding:6px;width:min(280px,calc(100vw - 32px))}
+.menu button{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;padding:11px 12px;border-radius:8px;cursor:pointer;min-height:44px}
+.menu button:hover{background:var(--zone)}
+.menu hr{border:0;border-top:1px solid var(--line);margin:6px 0}
+.menu .who{font-size:13px;color:var(--mut);padding:8px 12px}
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.tab{flex:none;background:transparent;border:0;color:#fff;opacity:.78;padding:11px 16px;min-height:44px;border-radius:10px 10px 0 0;cursor:pointer;font-weight:600}
+.tab[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1}
+.tab .n{font-size:12px;background:rgba(255,255,255,.2);border-radius:99px;padding:1px 8px;margin-left:6px}
+.tab[aria-selected=true] .n{background:var(--zone)}
+.mode{font-size:13px;color:var(--mut);padding:10px 0 0}
+</style>
+<div id="app" hidden>
+<header class="top">
+  <div class="wrap" style="position:relative">
+    <div class="bar1">
+      <button class="ib" id="bBack" type="button" aria-label="Voltar">← Voltar</button>
+      <div class="brand"><b>Central de TI ITS</b><span id="crumb">Painel</span></div>
+      <button class="ib" id="bMenu" type="button" aria-expanded="false" aria-controls="menu">☰ Menu</button>
+    </div>
+    <nav class="menu" id="menu" hidden></nav>
+    <div class="tabs" role="tablist" id="tabs">
+      <button class="tab" data-g="inicio" data-r="inicio">Painel</button>
+      <button class="tab" data-g="man" data-r="man-novo">Manutenção <span class="n" id="cMan">0</span></button>
+      <button class="tab" data-g="inv" data-r="inv-lista">Inventário <span class="n" id="cInv">0</span></button>
+      <button class="tab" data-g="etiquetas" data-r="etiquetas">Etiquetas</button>
+      <button class="tab" data-g="config" data-r="config">Configurações</button>
+    </div>
+  </div>
+</header>
+
+<style>
+main{padding:18px 0 64px}
+.sub{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 18px}
+.sub button{min-height:40px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-weight:600;font-size:15px}
+.sub button.on{background:var(--blue);border-color:var(--blue);color:var(--on)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,3vw,28px)}
+.card h2{font-size:24px;margin-bottom:6px}
+.narrow{max-width:760px}
+.note{background:var(--zone);border-left:4px solid var(--blue);padding:12px 14px;border-radius:8px;margin:12px 0 4px;font-size:15px}
+.q{margin-top:18px}
+.q>label,.q>.lab{display:block;font-weight:600;margin-bottom:4px}
+.req{color:var(--err);white-space:nowrap}
+.help{color:var(--mut);font-size:14px;margin:0 0 8px}
+input[type=text],input[type=date],input[type=password],input[type=url],select,textarea{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-size:16px}
+textarea{min-height:90px;resize:vertical}
+.opts{display:grid;gap:6px}
+.opt{display:flex;gap:12px;align-items:flex-start;padding:11px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;background:var(--bg)}
+.opt:has(input:checked){border-color:var(--blue);background:var(--zone)}
+.opt input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--blue);flex:none}
+.cols{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:0 20px}
+.err{color:var(--err);font-size:14px;margin-top:6px;display:none}
+.q.bad .err{display:block}
+.q.bad input,.q.bad select{border-color:var(--err)}
+.nav{display:flex;justify-content:space-between;gap:10px;margin-top:24px;flex-wrap:wrap}
+.btn{min-height:46px;padding:10px 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;cursor:pointer}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:var(--on)}
+.btn.dng{color:var(--err)}
+.btn.sm{min-height:38px;padding:4px 12px;font-size:14px}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.link{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px;padding:10px 12px;border-radius:10px;font-size:15px;border:1px solid var(--line)}
+.link.ok{border-color:var(--ok)}
+.link.no{border-style:dashed}
+.trail{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px;padding:0;list-style:none}
+.trail li{font-size:13px;padding:4px 10px;border-radius:99px;background:var(--zone);color:var(--mut)}
+.trail li.on{background:var(--blue);color:var(--on)}
+.trail li.done{color:var(--ink)}
+dl.sum{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:8px 16px;margin:14px 0 0}
+dl.sum dt{color:var(--mut);font-size:14px}
+dl.sum dd{margin:0}
+@media(max-width:600px){dl.sum{grid-template-columns:1fr}dl.sum dd{margin-bottom:8px}}
+.okbox{text-align:center;padding:20px 0}
+.okbox h2{color:var(--ok)}
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.tools input,.tools select{flex:1 1 200px;width:auto}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top;font-size:15px}
+th{font-size:13px;color:var(--mut);font-weight:600;background:var(--zone)}
+td.dt{white-space:nowrap}
+tr.r{cursor:pointer}
+tr.r:hover td{background:var(--zone)}
+tr.det td{background:var(--zone);font-size:14px}
+.chip{display:inline-block;font-size:13px;padding:1px 9px;border-radius:99px;background:var(--zone);white-space:nowrap;border:0;color:var(--ink);cursor:pointer}
+.chip.ok{color:var(--ok)}.chip.bad{color:var(--err)}.chip.warn{color:var(--warn)}
+.empty{padding:26px;text-align:center;color:var(--mut);background:var(--card);border:1px dashed var(--line);border-radius:12px}
+.status{font-size:14px;color:var(--mut);margin:8px 0}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}tr.det td{padding-inline-start:12px}tr.det td::before{display:none}}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin:14px 0}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;text-align:left;cursor:pointer;color:var(--ink)}
+.kpi b{display:block;font:700 clamp(30px,5vw,42px)/1 "Space Grotesk";margin-bottom:6px}
+.kpi span{color:var(--mut);font-size:14px}
+.kpi.alert b{color:var(--err)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px;margin-top:14px}
+.bars{display:grid;gap:10px;margin-top:12px}
+.br{display:grid;grid-template-columns:7.5em minmax(0,1fr) 2.5em;gap:10px;align-items:center;font-size:15px}
+.br i{display:block;height:14px;border-radius:4px;background:var(--blue)}
+.br em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.li{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer;background:none;border-left:0;border-right:0;border-top:0;width:100%;text-align:left;color:inherit}
+.li small{color:var(--mut);display:block}
+.hero{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;justify-content:space-between}
+.hero h2{font-size:clamp(28px,4.5vw,40px)}
+.lbl{width:45mm;height:15mm;background:#fff;color:#000;display:grid;grid-template-columns:13mm minmax(0,1fr) 13mm;align-items:center;gap:1mm;padding:1mm;border:1px solid #bbb;border-radius:1mm;font-family:Inter,Arial,sans-serif;overflow:hidden}
+.lbl .lg{display:grid;place-items:center;height:13mm}
+.lbl .lg img{max-width:12mm;max-height:12mm}
+.lbl .lg b{font:700 13pt "Space Grotesk",Arial;letter-spacing:-.5px}
+.lbl .pn{text-align:center;line-height:1.05}
+.lbl .pn small{display:block;font-size:5pt}
+.lbl .pn strong{font-size:8.5pt;word-break:break-all}
+.lbl svg{width:13mm;height:13mm;display:block}
+.zoom{transform:scale(2.2);transform-origin:top left;margin:0 0 calc(15mm * 1.2 + 8px) 0;width:45mm}
+.lgrid{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px}
+#printArea{display:none}
+@media print{
+ @page{size:45mm 15mm;margin:0}
+ body>*{display:none!important}
+ #printArea{display:block!important}
+ #printArea .lbl{border:0;border-radius:0;page-break-after:always;break-after:page}
+}
+</style>
+<main class="wrap" id="view"></main>
+<p class="wrap mode" id="mode">Conectando ao armazenamento…</p>
+</div>
+<div id="printArea"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true});
+{
+/* ======== Base ======== */
+const SENHA='260200';
+const DONOS=['ITS','HBS','BSBS','PROHOSP','UPA','Outro'];
+const TIPOS=['Desktop','Notebook','Servidor','Monitor','Impressora','Nobreak','Rede','Outro'];
+const STATUS=['Ativo','Em manutenção','Reserva','Baixado'];
+const EQ_RAW=`wks5apostoa wksac01 wksac02 WKSALFA wksalm002 wksalm05 wksalm1 wksalm10 wksalm2 wksalm4 wksalm6 wksambac01 wksambac02 wksambcons01 wksambrcp02 wksarm1 wksatocomplex wksaud000 wksaud02 wkscaf01 wkscbscrd02 wkscbsdcrag wkscbsdiglau wkscbsfat002 wkscbsfat01 wkscbsfat02 wkscbsger wkscbslac01 wkscbsmrs1 WKSCBSMRS2 wkscbsmrs3 WKSCBSRCP001 wkscbsrcp002 wkscbsrcp003 wkscbsrcp2p01 wkscbsrcp2p02 wkscbsres01 wkscbssdiadm1 wkscbssdilaud3 wkscbssdilaud4 wkscbssdircp1 wkscbssdircp3 wkscbssdius2 wkscbssircp3 wkscbstes01 wksccMED wkscecadm01 wksceccord01 wksceccrd wkscecpre1 wkscecrpa1 wkscecrpa2 wkscecsc04 wkscmecrd01 WKSCNT02 wkscon002 wkscon01 wkscon03 wkscon05 wksconnfe1 wksconsultorio2 WKSCONSULTORIO4 WKSCOPYSOLVRT wkscor002 wkscor01 wkscustos1 wkscustos2 wkscustos3 wksdep06 wksdep7 wksdepcrd wksdepcrd01 WKSDEPENF wksdp01 wksendo01 wksenf02 wksenf4a001 wksenf4a003 wksenf4a02 wksenf4a03 wksenf4a08 wksenf4a095 wksenf4apre02 wksenf4b004 WKSENF5A01 wksenf5a03 wksenf5a05 wksenf5apre01 wksenf5apre02 wksenf5apre03 wksenf5apre04 wksenfcrd01 wksfar01 wksfar02 wksfar03 WKSFAR06 wksfar5 wksfat003 wksfat004 WKSFAT02 wksfat11 wksfat12 wksfat4 wksfat7 wksfatamb01 wksfatcrd01 wksfatsdi wksgad1 wksgas01 wksgcppsci01 wksgui01 WKSLACBS200E wkslaccoleta wkslaccrd01 wkslaccrd2 wkslacdistrib wkslacdl1 wkslacdl2 wkslacdl3 wkslacfat01 wkslacfat1 wkslacinter01 WKSLACINTER2 wkslacmarca01 wkslacrcp02 wkslacrcp04 wkslacrcp4 wkslanpdv1 wkslav02 wksmarcars wksmedrad01 wksmnt03 wksnge002 wksnge003 wksnge004 wksnge02 wksnge03 wksnge04 wksnir01 wksnir2 wksnuveh3 wkspostoa4a01 wksptm01 wksptm03 WKSRCAARQ1 wksrcacrd3 wksrcaport wksrcaposto wksrcaprov wksrcarcp01 wksrcarcp02 wksrcarcp03 wksrcarcp05 wksrcarcp4 wksrcatri wksrci01 wksrci02 wksrci03 wksrci04 wksrci05 wksrciconvenio wksrciport1 wksrcisus wkssas01 wkssas2 wkssdicr wkssdicrd02 wkssdicrd1 wkssdidl2 wkssdifat01 wkssdifat06 wkssdifat2 wkssdircp03 wkssdius02 wkssdius1 wkssgt01 wkssgt3 wksshh2 wkssup01 WKSTEL1 wkstes0 wkstes05 wkstes1 WKSTES2 wkstes3 wkstic02 wkstic4 wkstic5 wksticrcp02 wkstig02 wkstig3 wkstig5 wkstigfar1 wkstinenf wkstinvrt wksupaadm3 wksupaas01 wksupaconsa01 wksupaconsd wksupaconse01 wksupaconsf wksupaconsg wksupadl02 wksupafar01 wksupafar02 wksupafat003 wksupafat01 wksupafat02 wksupafat04 wksupaposto2 wksuparcp001 wksuparcp01 wksuparcp02 WKSUPARCP04 wksuparcp3 wksupaurg01 WKSUPAURG02 wksuti02 wksuti03 wksuti04 wksuti06 wksuti07 wksuti08 wksuti09 wksuti3a01 wksuti3a02 wksuti3a03 wksuti3a04 wksuti3a07 wksuti3afar01 wksuti3sec wksutifar01 wksvpl005 wksvpl02 wksvpl03 WKSVPL05 wksvplcrd wks4aenfa001 nbits000 nbits002 nbits003 nbtin01 nbtin02 nbtin03 srvappsenior srvcbs srvcorehbs srvhbs srvhtmltasy srvodatasy SRVPACSSDI srvunifi srvupdprod srvupdteste`;
+const NENHUM='(NENHUM)';
+const BASE_EQ=[...new Set(EQ_RAW.trim().split(/\s+/))];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const addDays=(n)=>{const d=new Date();d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fmtDate=s=>s&&/^\d{4}-\d{2}-\d{2}$/.test(s)?s.split('-').reverse().join('/'):(s||'—');
+const val=v=>Array.isArray(v)?v.join('; '):(v??'');
+const normDono=d=>d==='Hospital Bom Samaritano'?'HBS':(d||'');
+const normPat=p=>String(p||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const keyOf=(d,p)=>{d=normDono(d);p=normPat(p);return d&&p?(d.toUpperCase().replace(/[^A-Z0-9]/g,'')+'-'+p):''};
+const $=id=>document.getElementById(id);
+
+/* ======== Dados (Claude db ou navegador) ======== */
+let INV=[],MAN=[],CFG={},db=null,user=null;
+const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const invById=id=>INV.find(r=>r.id===id);
+const invOfMan=m=>invById(keyOf(m.tipoPat,m.patrimonio));
+const manOfInv=id=>MAN.filter(m=>keyOf(m.tipoPat,m.patrimonio)===id);
+const allEquip=()=>[NENHUM,...new Set([...BASE_EQ,...INV.map(r=>r.nome).filter(Boolean),...INV.map(r=>r.novoNome).filter(Boolean)])];
+async function putInv(r){if(db)await db.collection('inventario').doc(r.id).set(r);else{INV=INV.filter(x=>x.id!==r.id);INV.push(r);LS.set('its_inv',INV);refresh()}}
+async function delInv(id){if(db)await db.collection('inventario').doc(id).delete();else{INV=INV.filter(x=>x.id!==id);LS.set('its_inv',INV);refresh()}}
+async function addMan(r){if(db)await db.collection('manutencoes').add(r);else{MAN.unshift({id:'l'+Date.now(),...r});LS.set('its_man',MAN);refresh()}}
+async function delMan(id){if(db)await db.collection('manutencoes').doc(id).delete();else{MAN=MAN.filter(x=>x.id!==id);LS.set('its_man',MAN);refresh()}}
+async function putCfg(c){if(db)await db.doc('config/geral').set(c);else{CFG=c;LS.set('its_cfg',c);refresh()}}
+function connect(){
+  INV=LS.get('its_inv',[]);MAN=LS.get('its_man',[]);CFG=LS.get('its_cfg',{});
+  (async()=>{
+    try{db=window.claude?await window.claude.use('db'):null}catch{db=null}
+    if(!db){$('mode').textContent='Dados salvos neste navegador. Abra a página no Claude, com login, para compartilhar os dados entre técnicos e aparelhos.';return}
+    $('mode').textContent='Carregando dados compartilhados…';
+    const t=setTimeout(()=>{$('mode').textContent='Não foi possível carregar os dados ainda.'},10000);
+    INV=[];MAN=[];refresh();
+    const fail=()=>{clearTimeout(t);$('mode').textContent='Não foi possível carregar os dados.'};
+    db.collection('inventario').onSnapshot(s=>{INV=s.docs.map(d=>({...d.data(),id:d.id}));if(!s.metadata.fromCache){clearTimeout(t);$('mode').textContent='Dados compartilhados: todos os técnicos veem as mesmas informações.'}refresh()},fail);
+    db.collection('manutencoes').orderBy('criadoEm','desc').onSnapshot(s=>{MAN=s.docs.map(d=>({...d.data(),id:d.id}));refresh()},fail);
+    db.doc('config/geral').onSnapshot(s=>{CFG=s.exists?{...s.data()}:{};refresh()},()=>{});
+  })();
+}
+const saveErr=e=>e&&e.code==='invalid_argument'?'Você não tem permissão para salvar nesta página. Peça acesso de Colaborador ao dono.':e&&e.code==='quota_exceeded'?'O armazenamento está cheio.':'Não foi possível salvar agora. Tente novamente.';
+
+/* ======== Login ======== */
+try{user=sessionStorage.getItem('its_user')}catch{}
+$('lform').addEventListener('submit',e=>{
+  e.preventDefault();
+  if($('lpass').value.trim()!==SENHA){$('lerr').style.display='block';$('lpass').select();return}
+  user=$('luser').value;try{sessionStorage.setItem('its_user',user)}catch{}
+  $('lpass').value='';$('lerr').style.display='none';start();
+});
+function logout(){try{sessionStorage.removeItem('its_user')}catch{}user=null;$('app').hidden=true;$('login').hidden=false;$('lpass').focus()}
+let started=false;
+function start(){$('login').hidden=true;$('app').hidden=false;if(!started){started=true;connect()}fromHash()}
+
+/* ======== Navegação: abas, menu, voltar ======== */
+const ROUTES={inicio:'Painel','man-novo':'Manutenção · Novo registro','man-registros':'Manutenção · Registros','inv-lista':'Inventário · Equipamentos','inv-novo':'Inventário · Cadastro',item:'Inventário · Equipamento',etiquetas:'Etiquetas',config:'Configurações'};
+const GROUP=r=>r.startsWith('man')?'man':(r.startsWith('inv')||r==='item')?'inv':r;
+let route='inicio',cur=null,hist=[];
+function go(r){if(location.hash==='#'+r)fromHash();else location.hash=r}
+function fromHash(){
+  let h=location.hash.slice(1);
+  if(h.startsWith('p-')){cur=h.slice(2);h='item'}
+  if(!ROUTES[h])h='inicio';
+  if(h!==route||h==='item')hist.push(route+(route==='item'&&cur?':'+cur:''));
+  route=h;render();
+}
+window.addEventListener('hashchange',()=>{if(user)fromHash()});
+$('bBack').onclick=()=>{if(hist.length>1){hist.pop();history.back()}else go('inicio')};
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b)go(b.dataset.r)});
+const menu=$('menu');
+$('bMenu').onclick=e=>{e.stopPropagation();const o=menu.hidden;menu.hidden=!o;$('bMenu').setAttribute('aria-expanded',o);if(o)drawMenu()};
+document.addEventListener('click',e=>{if(!menu.hidden&&!menu.contains(e.target)){menu.hidden=true;$('bMenu').setAttribute('aria-expanded',false)}});
+function drawMenu(){
+  const it=[['inicio','Painel'],['man-novo','Nova manutenção'],['man-registros','Registros de manutenção'],['inv-lista','Inventário de equipamentos'],['inv-novo','Cadastrar equipamento'],['etiquetas','Imprimir etiquetas'],['config','Configurações']];
+  menu.innerHTML=`<div class="who">Conectado como <b>${esc(user)}</b></div>`+it.map(([r,t])=>`<button data-r="${r}">${t}</button>`).join('')+`<hr><button data-out="1">Sair</button>`;
+}
+menu.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;menu.hidden=true;if(b.dataset.out)logout();else{if(b.dataset.r==='inv-novo')editId=null;go(b.dataset.r)}});
+function sub(items){return `<div class="sub">${items.map(([r,t])=>`<button data-go="${r}" class="${route===r?'on':''}">${t}</button>`).join('')}</div>`}
+const V=$('view');
+V.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){e.preventDefault();if(b.dataset.go==='inv-novo'&&!b.dataset.keep)editId=null;go(b.dataset.go)}});
+function counts(){$('cMan').textContent=MAN.length;$('cInv').textContent=INV.length}
+function render(){
+  menu.hidden=true;counts();$('crumb').textContent=ROUTES[route];
+  for(const t of document.querySelectorAll('.tab'))t.setAttribute('aria-selected',t.dataset.g===GROUP(route));
+  ({inicio:vInicio,'man-novo':vManNovo,'man-registros':vManReg,'inv-lista':vInvLista,'inv-novo':vInvNovo,item:vItem,etiquetas:vEtq,config:vCfg})[route]();
+  scrollTo({top:0});
+}
+function refresh(){if(!user)return;counts();const d={inicio:vInicio,'man-registros':drawReg,'inv-lista':drawInv,item:vItem,etiquetas:drawEtq,'man-novo':drawLinkHint}[route];if(d)d()}
+
+/* ======== Painel ======== */
+function prevStatus(r){if(!r.proxPrev)return null;const t=today();return r.proxPrev<t?'vencida':r.proxPrev<=addDays(30)?'próxima':'ok'}
+function vInicio(){
+  const mes=today().slice(0,7),doMes=MAN.filter(m=>(m.data||'').slice(0,7)===mes).length;
+  const venc=INV.filter(r=>prevStatus(r)==='vencida'&&r.status!=='Baixado').length;
+  const by=(k,keys)=>keys.map(x=>[x,MAN.filter(m=>(m[k]||'—')===x).length]);
+  const tecs=[...new Set(['Braulio','Mateus',...MAN.map(m=>m.tecnico).filter(Boolean)])];
+  const bars=rows=>{const mx=Math.max(1,...rows.map(r=>r[1]));return `<div class="bars">${rows.map(([l,n])=>`<div class="br"><span>${esc(l)}</span><i style="width:${n/mx*100}%"></i><em>${n}</em></div>`).join('')}</div>`};
+  const prox=INV.filter(r=>r.proxPrev&&r.status!=='Baixado').sort((a,b)=>a.proxPrev.localeCompare(b.proxPrev)).slice(0,6);
+  const ult=MAN.slice(0,6);
+  V.innerHTML=`<div class="hero"><div><h2>Olá, ${esc(user)}</h2><p class="help" style="margin-top:6px">Resumo da manutenção e do inventário.</p></div>
+   <div class="row"><button class="btn pri" data-go="man-novo">Nova manutenção</button><button class="btn" data-go="inv-novo">Cadastrar equipamento</button></div></div>
+  <div class="kpis">
+   <button class="kpi" data-go="inv-lista"><b>${INV.length}</b><span>equipamentos no inventário</span></button>
+   <button class="kpi" data-go="man-registros"><b>${MAN.length}</b><span>manutenções registradas</span></button>
+   <button class="kpi" data-go="man-registros"><b>${doMes}</b><span>manutenções neste mês</span></button>
+   <button class="kpi${venc?' alert':''}" data-go="inv-lista"><b>${venc}</b><span>preventivas vencidas</span></button>
+  </div>
+  <div class="two">
+   <div class="card"><h3>Manutenções por técnico</h3>${bars(tecs.map(t=>[t,MAN.filter(m=>m.tecnico===t).length]))}
+     <h3 style="margin-top:22px">Por tipo de manutenção</h3>${bars(by('tipoMan',['Programada','Eventual','Upgrade']))}</div>
+   <div class="card"><h3>Próximas preventivas</h3>${prox.length?prox.map(r=>{const s=prevStatus(r);return `<button class="li" data-go="p-${esc(r.id)}"><span><b>${esc(r.id)}</b> ${esc(r.nome||'')}<small>${esc(r.setor||'Sem setor')}</small></span><span class="chip ${s==='vencida'?'bad':s==='próxima'?'warn':'ok'}">${fmtDate(r.proxPrev)}</span></button>`}).join(''):'<p class="help" style="margin-top:10px">Informe a data da próxima preventiva no cadastro dos equipamentos para montar o calendário.</p>'}</div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>Últimas manutenções</h3>${ult.length?ult.map(m=>{const i=invOfMan(m);return `<button class="li" data-go="${i?'p-'+esc(i.id):'man-registros'}"><span><b>${esc(eqName(m))}</b> · OS ${esc(m.os||'—')}<small>${esc(m.tipoMan||'')} · ${esc(m.tecnico||'')}</small></span><span>${fmtDate(m.data)}</span></button>`}).join(''):'<p class="help" style="margin-top:10px">Nenhuma manutenção registrada ainda.</p>'}</div>`;
+}
+const eqName=m=>m.equip===NENHUM?(m.novoEquip||NENHUM)+' (novo)':(m.equip||'—');
+
+/* ======== Manutenção: formulário por etapas ======== */
+const S={
+ os:{t:'Ordem de Serviço',qs:[
+   {id:'os',lab:'Número da Ordem de Serviço',type:'text',help:'Número da OS da preventiva do setor ou da corretiva do equipamento.'},
+   {id:'data',lab:'Data da Execução',type:'date'}],next:()=>'pat'},
+ pat:{t:'Patrimônio',note:'Informe dono e patrimônio para ligar este registro ao cadastro do inventário.',qs:[
+   {id:'tipoPat',lab:'Dono do patrimônio',type:'select',opts:DONOS},
+   {id:'patrimonio',lab:'Patrimônio',type:'text'}],next:()=>'eq'},
+ eq:{t:'Equipamento',note:'Padrão WKS (Workstation), NB (Notebook), SRV (Servidor) + sigla do setor SGQ + número. Fora da lista, use (NENHUM) e cadastre na etapa seguinte.',qs:[
+   {id:'equip',lab:'Equipamento',type:'equip',req:1}],next:a=>a.equip===NENHUM?'novo':'man'},
+ novo:{t:'Equipamento inexistente',qs:[
+   {id:'novoEquip',lab:'Cadastrar novo equipamento',type:'text',req:1,help:'Nome no padrão WKS / NB / SRV + setor + número.'}],next:()=>'man'},
+ man:{t:'Tipo de manutenção',qs:[
+   {id:'tipoMan',lab:'Tipo de Manutenção',type:'radio',req:1,opts:['Programada','Eventual','Upgrade']}],
+   next:a=>({Programada:'chk',Eventual:'def',Upgrade:'up'})[a.tipoMan]},
+ def:{t:'Defeito',qs:[{id:'defeito',lab:'Apresentava defeito?',type:'radio',req:1,opts:['Sim','Não']}],next:a=>a.defeito==='Sim'?'qual':'chk'},
+ qual:{t:'Qual defeito',qs:[{id:'qualDefeito',lab:'Apresentava qual defeito?',type:'radio',req:1,opts:['Travamento','Lentidão','Não ligando','Avaria Física (Molhado / Quebrado / Amassado)','Outros']}],next:()=>'chk'},
+ chk:{t:'Checklist',qs:[
+   {id:'fisica',lab:'Checklist Preventiva Física',type:'check',req:1,opts:['Jateamento Ar (Limpeza de Poeira)','Limpeza Interna com Pincel','Limpeza de Contatos de Pente(s) de Memória','Limpeza de Contatos de placas Off-Board (se aplicável)','Troca da Pasta Térmica do Processador','Limpeza do Cooler do Processador (limpeza do dissipador com Pincel)','Organização do Cabeamento interno com abraçadeiras plásticas','Conferência de existência de todos os parafusos fixantes','Conferência de botões de liga/desliga e Reset','Conferência de Leds de Power e HDD','Conferência de Drivers (Drivers Faltantes)','NENHUM']},
+   {id:'logica',lab:'Checklist Preventiva Lógica',type:'check',req:1,opts:['Windows + R -> MRT','Windows + R %TMP% (delete)','CTRL+SHIFT+ESC (Inicializar) Desabilitar Programas','CMD sfc /scannow','CMD Winget Upgrade -> winget upgrade --all','Restauração do Sistema Operacional','Formatação Completa (Reinstalação do Sistema Operacional)','NENHUM']}],next:()=>'need'},
+ need:{t:'Necessidade de upgrade',qs:[{id:'precisou',lab:'Houve necessidade de instalação de algum item ou peça?',type:'radio',req:1,opts:['Sim','Não']}],next:a=>a.precisou==='Sim'?'up':null},
+ up:{t:'Upgrade',note:'Serviços de instalação de novos itens ao equipamento.',qs:[
+   {id:'itens',lab:'Instalação de Item',type:'check',req:1,opts:['Fonte ATX REAL','Gabinete (Substituído por avaria)','HD secundário','Impressora (REDE)','Impressora (Local)','Memória RAM (Nova)','Memória RAM (adicionada)','Memória RAM (substituída por avaria)','Placa Mãe (Nova)','Processador (Novo)','Processador (Substituído por Avaria)','SSD (NOVO)','Placa de Vídeo (Nova)','Placa de vídeo (Substituída por Avaria)']}],next:()=>null}
+};
+const LABELS={tecnico:'Técnico'};for(const k in S)for(const q of S[k].qs)LABELS[q.id]=q.lab;
+const ORDER=['os','data','tecnico','tipoPat','patrimonio','equip','novoEquip','tipoMan','defeito','qualDefeito','fisica','logica','precisou','itens'];
+let A={data:today()},path=['os'],fmode='form';
+function field(q,v){
+  const r=q.req?' <span class="req">*</span>':'',help=q.help?`<p class="help">${esc(q.help)}</p>`:'';let inner='';
+  if(q.type==='text'||q.type==='date')inner=`<input type="${q.type}" id="f-${q.id}" value="${esc(v||'')}" autocomplete="off">`;
+  else if(q.type==='textarea')inner=`<textarea id="f-${q.id}">${esc(v||'')}</textarea>`;
+  else if(q.type==='select')inner=`<select id="f-${q.id}"${q.dis?' disabled':''}><option value="">Escolher</option>${q.opts.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('')}</select>`;
+  else if(q.type==='equip'){const L=allEquip();inner=`<input type="text" id="f-${q.id}" list="dl-equip" value="${esc(v||'')}" placeholder="Digite para buscar (ex.: wksfar, srv, nb)" autocomplete="off"><datalist id="dl-equip">${L.map(o=>`<option value="${esc(o)}">`).join('')}</datalist>${q.free?'':`<div class="row" style="margin-top:8px;font-size:14px;color:var(--mut)"><span>${L.length-1} equipamentos na lista.</span><button type="button" class="btn sm" id="b-nenhum">Não está na lista → (NENHUM)</button></div>`}`}
+  else{const t=q.type==='radio'?'radio':'checkbox';
+    inner=`<div class="opts${q.opts.length>6?' cols':''}" role="group" aria-label="${esc(q.lab)}">${q.opts.map(o=>`<label class="opt"><input type="${t}" name="${q.id}" value="${esc(o)}"${(t==='radio'?v===o:(v||[]).includes(o))?' checked':''}><span>${esc(o)}</span></label>`).join('')}</div>`}
+  const lab=(q.type==='radio'||q.type==='check')?`<span class="lab">${esc(q.lab)}${r}</span>`:`<label for="f-${q.id}">${esc(q.lab)}${r}</label>`;
+  return `<div class="q" id="q-${q.id}">${lab}${help}${inner}<div class="err">${q.type==='equip'&&!q.free?'Escolha um equipamento da lista ou (NENHUM).':'Esta pergunta é obrigatória.'}</div></div>`;
+}
+function readQs(qs,O){const f=$('form');for(const q of qs){
+  if(q.type==='radio')O[q.id]=(f.querySelector(`input[name="${q.id}"]:checked`)||{}).value;
+  else if(q.type==='check')O[q.id]=[...f.querySelectorAll(`input[name="${q.id}"]:checked`)].map(i=>i.value);
+  else O[q.id]=$('f-'+q.id).value.trim()}}
+function validQs(qs,O){let first=null;for(const q of qs){const v=O[q.id];let bad=q.req&&(!v||(Array.isArray(v)&&!v.length));
+  if(q.type==='equip'&&!q.free&&v&&!allEquip().includes(v))bad=true;$('q-'+q.id).classList.toggle('bad',!!bad);if(bad&&!first)first=q.id}
+  if(first)$('q-'+first).scrollIntoView({block:'center',behavior:'smooth'});return !first}
+function vManNovo(){
+  V.innerHTML=sub([['man-novo','Novo registro'],['man-registros','Registros']])+`<div class="narrow"><ol class="trail" id="trail"></ol><form class="card" id="form" novalidate></form></div>`;
+  $('form').addEventListener('submit',onForm);formRender();
+}
+function formRender(){
+  const k=path[path.length-1];
+  $('trail').innerHTML=path.map(p=>`<li class="${p===k&&fmode==='form'?'on':'done'}">${esc(S[p].t)}</li>`).join('')+`<li class="${fmode==='review'?'on':''}">Revisão</li>`;
+  const f=$('form');
+  if(fmode==='done'){f.innerHTML=`<div class="okbox"><h2>Registro salvo</h2><p>A manutenção foi registrada${A._inv?' e já aparece no histórico do equipamento '+esc(A._inv):''}.</p><div class="nav" style="justify-content:center">${A._inv?`<button type="button" class="btn" data-go="p-${esc(A._inv)}">Ver equipamento</button>`:''}<button type="button" class="btn" data-go="man-registros">Ver registros</button><button type="button" class="btn pri" id="b-new">Novo registro</button></div></div>`;
+    $('b-new').onclick=()=>{A={data:today()};path=['os'];fmode='form';formRender()};return}
+  if(fmode==='review'){const o=answered();
+    f.innerHTML=`<h2>Revise antes de salvar</h2><p class="help">Confira as respostas. Use Voltar para corrigir.</p><dl class="sum">${Object.keys(o).map(id=>`<dt>${esc(LABELS[id])}</dt><dd>${esc(id==='data'?fmtDate(o[id]):(val(o[id])||'—'))}</dd>`).join('')}</dl><p class="status" id="saveMsg"></p><div class="nav"><button type="button" class="btn" id="b-back">Voltar</button><button type="submit" class="btn pri" id="b-save">Enviar registro</button></div>`;
+    $('b-back').onclick=()=>{fmode='form';formRender()};return}
+  const s=S[k];
+  f.innerHTML=`<h2>${esc(s.t)}</h2>${s.note?`<div class="note">${esc(s.note)}</div>`:''}${s.qs.map(q=>field(q,A[q.id])).join('')}${k==='pat'?'<div id="hint"></div>':''}<div class="nav"><button type="button" class="btn" id="b-back"${path.length<2?' disabled':''}>Voltar</button><button type="submit" class="btn pri">Avançar</button></div>`;
+  const bn=$('b-nenhum');if(bn)bn.onclick=()=>{$('f-equip').value=NENHUM};
+  $('b-back').onclick=()=>{readQs(s.qs,A);path.pop();formRender()};
+  if(k==='pat'){$('f-tipoPat').onchange=drawLinkHint;$('f-patrimonio').oninput=drawLinkHint;drawLinkHint()}
+}
+function drawLinkHint(){
+  const h=$('hint');if(!h||!$('f-tipoPat'))return;
+  const id=keyOf($('f-tipoPat').value,$('f-patrimonio').value);
+  if(!id){h.innerHTML='';return}
+  const it=invById(id);
+  h.innerHTML=it?`<div class="link ok"><span class="chip ok">No inventário</span><span><b>${esc(id)}</b> · ${esc(it.nome||'sem nome')} · ${esc(it.setor||'sem setor')}</span></div>`
+   :`<div class="link no"><span class="chip warn">Fora do inventário</span><span>${esc(id)} ainda não está cadastrado.</span><button type="button" class="btn sm" id="b-cad">Cadastrar agora</button></div>`;
+  const c=$('b-cad');if(c)c.onclick=()=>{readQs(S.pat.qs,A);editId=null;preset={dono:normDono(A.tipoPat),patrimonio:A.patrimonio};go('inv-novo')};
+}
+function answered(){const seen=new Set(path.flatMap(k=>S[k].qs.map(q=>q.id)));seen.add('tecnico');const o={};for(const id of ORDER)if(seen.has(id))o[id]=id==='tecnico'?user:(A[id]??'');return o}
+async function onForm(e){
+  e.preventDefault();
+  if(fmode==='review'){const b=$('b-save'),m=$('saveMsg');b.disabled=true;m.textContent='Salvando…';
+    const rec={...answered(),criadoEm:new Date().toISOString()};
+    try{await addMan(rec);const i=invById(keyOf(rec.tipoPat,rec.patrimonio));A._inv=i?i.id:'';fmode='done';formRender()}catch(err){b.disabled=false;m.textContent=saveErr(err)}return}
+  const k=path[path.length-1];readQs(S[k].qs,A);if(!validQs(S[k].qs,A))return;
+  if(k==='pat'){const it=invById(keyOf(A.tipoPat,A.patrimonio));if(it&&!A.equip){const n=it.novoNome||it.nome;if(n)A.equip=n}}
+  const n=S[k].next(A);if(n)path.push(n);else fmode='review';formRender();scrollTo({top:0,behavior:'smooth'});
+}
+
+/* ======== Manutenção: registros ======== */
+let openRow=null;
+function vManReg(){
+  V.innerHTML=sub([['man-novo','Novo registro'],['man-registros','Registros']])+`<div class="tools"><input type="text" id="busca" placeholder="Buscar por OS, equipamento, patrimônio, técnico…" aria-label="Buscar registros"><select id="fTec" aria-label="Técnico"><option value="">Todos os técnicos</option><option>Braulio</option><option>Mateus</option><option>Administrador</option></select><button class="btn" id="copiar" type="button">Copiar CSV</button></div><div id="lista"></div>`;
+  $('busca').oninput=drawReg;$('fTec').onchange=drawReg;
+  $('copiar').onclick=async e=>{const cols=['criadoEm',...ORDER],head=['Enviado em',...ORDER.map(id=>LABELS[id])],q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+    const csv=[head.map(q).join(';'),...MAN.map(r=>cols.map(c=>q(val(r[c]))).join(';'))].join('\n');
+    try{await navigator.clipboard.writeText(csv);e.target.textContent='Copiado!'}catch{e.target.textContent='Não foi possível copiar'}setTimeout(()=>e.target.textContent='Copiar CSV',1800)};
+  $('lista').addEventListener('click',async e=>{
+    const del=e.target.closest('[data-del]');
+    if(del){if(del.dataset.sure){try{await delMan(del.dataset.del)}catch(err){del.textContent=saveErr(err)}}else{del.dataset.sure=1;del.textContent='Confirmar exclusão'}return}
+    if(e.target.closest('[data-go]'))return;
+    const tr=e.target.closest('tr.r');if(tr){openRow=openRow===tr.dataset.id?null:tr.dataset.id;drawReg()}});
+  drawReg();
+}
+function drawReg(){
+  const L=$('lista');if(!L)return;
+  const q=$('busca').value.trim().toLowerCase(),t=$('fTec').value;
+  const list=MAN.filter(r=>(!t||r.tecnico===t)&&(!q||[...ORDER.map(id=>val(r[id])),keyOf(r.tipoPat,r.patrimonio)].some(x=>String(x).toLowerCase().includes(q))));
+  if(!list.length){L.innerHTML=`<div class="empty">${MAN.length?'Nenhum registro encontrado.':'Nenhuma manutenção registrada ainda.'}</div>`;return}
+  L.innerHTML=`<table class="stack"><thead><tr><th>Execução</th><th>OS</th><th>Equipamento</th><th>Tipo</th><th>Técnico</th><th>Patrimônio</th></tr></thead><tbody>${list.map(r=>{
+    const i=invOfMan(r),k=keyOf(r.tipoPat,r.patrimonio);
+    const pat=i?`<button class="chip ok" data-go="p-${esc(i.id)}">${esc(i.id)} ↗</button>`:(k?esc(k):'—');
+    const det=openRow===r.id?`<tr class="det"><td colspan="6"><dl class="sum" style="margin:0">${ORDER.filter(id=>id in r).map(id=>`<dt>${esc(LABELS[id])}</dt><dd>${esc(id==='data'?fmtDate(r[id]):(val(r[id])||'—'))}</dd>`).join('')}</dl><div class="row" style="margin-top:12px">${i?`<button class="btn sm" data-go="p-${esc(i.id)}">Ver equipamento no inventário</button>`:''}<button class="btn sm dng" data-del="${esc(r.id)}">Excluir registro</button></div></td></tr>`:'';
+    return `<tr class="r" data-id="${esc(r.id)}"><td class="dt">${fmtDate(r.data)}</td><td>${esc(r.os||'—')}</td><td>${esc(eqName(r))}</td><td>${esc(r.tipoMan||'—')}</td><td>${esc(r.tecnico||'—')}</td><td>${pat}</td></tr>${det}`}).join('')}</tbody></table>`;
+}
+
+/* ======== Inventário ======== */
+const INVF=[
+ {id:'dono',lab:'Dono do patrimônio',type:'select',opts:DONOS,req:1},
+ {id:'patrimonio',lab:'Nº de patrimônio',type:'text',req:1,help:'Dono + patrimônio formam o ID permanente da etiqueta (ex.: ITS-00123).'},
+ {id:'tipo',lab:'Tipo',type:'select',opts:TIPOS},
+ {id:'status',lab:'Situação',type:'select',opts:STATUS},
+ {id:'nome',lab:'Nome atual do equipamento',type:'equip',free:1},
+ {id:'setor',lab:'Setor / local',type:'text'},
+ {id:'novoNome',lab:'Novo nome (padronização)',type:'text',help:'Preencha quando o nome atual não condiz com o local.'},
+ {id:'proxPrev',lab:'Próxima preventiva',type:'date'},
+ {id:'marca',lab:'Marca / modelo',type:'text'},
+ {id:'serie',lab:'Nº de série',type:'text'},
+ {id:'obs',lab:'Observações',type:'textarea'}];
+let editId=null,preset=null;
+function vInvLista(){
+  V.innerHTML=sub([['inv-lista','Equipamentos'],['inv-novo','Cadastrar']])+`<div class="tools"><input type="text" id="ibusca" placeholder="Buscar por patrimônio, nome, setor, série…" aria-label="Buscar equipamentos"><select id="iDono" aria-label="Dono"><option value="">Todos os donos</option>${DONOS.map(d=>`<option>${d}</option>`).join('')}</select><select id="iSt" aria-label="Situação"><option value="">Todas as situações</option>${STATUS.map(d=>`<option>${d}</option>`).join('')}</select></div><div id="ilista"></div>`;
+  $('ibusca').oninput=drawInv;$('iDono').onchange=drawInv;$('iSt').onchange=drawInv;
+  $('ilista').addEventListener('click',e=>{if(e.target.closest('[data-go]'))return;const tr=e.target.closest('tr.r');if(tr)go('p-'+tr.dataset.id)});
+  drawInv();
+}
+function drawInv(){
+  const L=$('ilista');if(!L)return;
+  const q=$('ibusca').value.trim().toLowerCase(),d=$('iDono').value,s=$('iSt').value;
+  const list=INV.filter(r=>(!d||r.dono===d)&&(!s||r.status===s)&&(!q||['id','nome','novoNome','setor','serie','marca','tipo'].some(k=>String(r[k]||'').toLowerCase().includes(q)))).sort((a,b)=>a.id.localeCompare(b.id));
+  if(!list.length){L.innerHTML=`<div class="empty">${INV.length?'Nenhum equipamento encontrado.':'Nenhum equipamento cadastrado ainda.'}<div style="margin-top:12px"><button class="btn pri" data-go="inv-novo">Cadastrar equipamento</button></div></div>`;return}
+  L.innerHTML=`<table class="stack"><thead><tr><th>Patrimônio</th><th>Nome</th><th>Tipo</th><th>Setor</th><th>Situação</th><th>Manutenções</th><th>Próx. preventiva</th></tr></thead><tbody>${list.map(r=>{const p=prevStatus(r);
+    return `<tr class="r" data-id="${esc(r.id)}"><td><b>${esc(r.id)}</b></td><td>${esc(r.nome||'—')}${r.novoNome?`<br><small style="color:var(--mut)">→ ${esc(r.novoNome)}</small>`:''}</td><td>${esc(r.tipo||'—')}</td><td>${esc(r.setor||'—')}</td><td>${esc(r.status||'—')}</td><td>${manOfInv(r.id).length}</td><td>${r.proxPrev?`<span class="chip ${p==='vencida'?'bad':p==='próxima'?'warn':'ok'}">${fmtDate(r.proxPrev)}</span>`:'—'}</td></tr>`}).join('')}</tbody></table>`;
+}
+function vInvNovo(){
+  const r=editId?invById(editId):null,O=r?{...r}:{status:'Ativo',dono:'ITS',...(preset||{})};preset=null;
+  const F=INVF.map(q=>q.id==='dono'||q.id==='patrimonio'?{...q,dis:!!r}:q);
+  V.innerHTML=sub([['inv-lista','Equipamentos'],['inv-novo',r?'Editar':'Cadastrar']])+`<form class="card" id="form" novalidate><h2>${r?'Editar '+esc(r.id):'Cadastrar equipamento'}</h2>${r?'<p class="help">Dono e patrimônio não mudam: são o ID da etiqueta.</p>':''}<div class="grid2">${F.map(q=>field(q,O[q.id])).join('')}</div><p class="status" id="iMsg"></p><div class="nav"><button type="button" class="btn" data-go="${r?'p-'+esc(r.id):'inv-lista'}">Cancelar</button><button type="submit" class="btn pri" id="iSave">${r?'Salvar alterações':'Cadastrar'}</button></div></form>`;
+  if(r)$('f-patrimonio').disabled=true;
+  $('form').addEventListener('submit',async e=>{
+    e.preventDefault();const N={};readQs(INVF,N);
+    if(r){N.dono=r.dono;N.patrimonio=r.patrimonio}
+    if(!validQs(INVF,N))return;
+    const id=keyOf(N.dono,N.patrimonio),m=$('iMsg');
+    if(!r&&invById(id)){m.innerHTML=`O patrimônio ${esc(id)} já está cadastrado. <button type="button" class="btn sm" data-go="p-${esc(id)}">Abrir</button>`;return}
+    const rec={...N,id,atualizadoEm:new Date().toISOString(),atualizadoPor:user,criadoEm:r?.criadoEm||new Date().toISOString()};
+    $('iSave').disabled=true;m.textContent='Salvando…';
+    try{await putInv(rec);editId=null;go('p-'+id)}catch(err){$('iSave').disabled=false;m.textContent=saveErr(err)}
+  });
+}
+function vItem(){
+  const r=invById(cur);
+  if(!r){V.innerHTML=`<div class="empty">Equipamento ${esc(cur||'')} não encontrado no inventário.<div class="row" style="justify-content:center;margin-top:12px"><button class="btn" data-go="inv-lista">Ver inventário</button><button class="btn pri" id="cadThis">Cadastrar</button></div></div>`;
+    $('cadThis').onclick=()=>{const [d,...p]=String(cur||'').split('-');editId=null;preset={dono:DONOS.includes(d)?d:'',patrimonio:p.join('-')};go('inv-novo')};return}
+  const H=manOfInv(r.id),p=prevStatus(r);
+  V.innerHTML=sub([['inv-lista','Equipamentos'],['inv-novo','Cadastrar']])+`<div class="card"><div class="hero"><div><p class="help" style="margin:0">${esc(r.tipo||'Equipamento')} · ${esc(r.dono)}</p><h2>${esc(r.id)}</h2><p style="margin:6px 0 0">${esc(r.nome||'Sem nome')}${r.novoNome?' → <b>'+esc(r.novoNome)+'</b>':''} · ${esc(r.setor||'sem setor')}</p>
+   <div class="row" style="margin-top:12px"><span class="chip">${esc(r.status||'—')}</span>${r.proxPrev?`<span class="chip ${p==='vencida'?'bad':p==='próxima'?'warn':'ok'}">Preventiva ${fmtDate(r.proxPrev)}</span>`:''}</div></div>
+   <div><div class="zoom">${labelHTML(r)}</div></div></div>
+   <div class="row" style="margin-top:18px"><button class="btn pri" id="bRegMan">Registrar manutenção</button><button class="btn" id="bEdit">Editar cadastro</button><button class="btn" id="bLbl">Imprimir etiqueta</button><button class="btn dng" id="bDel">Excluir</button></div>
+   <dl class="sum">${[['Marca / modelo',r.marca],['Nº de série',r.serie],['Observações',r.obs],['Atualizado',r.atualizadoEm?fmtDate(r.atualizadoEm.slice(0,10))+' por '+(r.atualizadoPor||'—'):'']].map(([a,b])=>`<dt>${a}</dt><dd>${esc(b||'—')}</dd>`).join('')}</dl></div>
+  <div class="card" style="margin-top:14px"><h3>Histórico de manutenções (${H.length})</h3><p class="help">Registros da aba Manutenção com o mesmo dono e patrimônio.</p>${H.length?`<table class="stack"><thead><tr><th>Execução</th><th>OS</th><th>Tipo</th><th>Técnico</th><th>Serviços</th></tr></thead><tbody>${H.map(m=>`<tr><td class="dt">${fmtDate(m.data)}</td><td>${esc(m.os||'—')}</td><td>${esc(m.tipoMan||'—')}${m.qualDefeito?' · '+esc(m.qualDefeito):''}</td><td>${esc(m.tecnico||'—')}</td><td>${esc([...(m.fisica||[]),...(m.logica||[]),...(m.itens||[])].filter(x=>x!=='NENHUM').length)} itens${(m.itens||[]).length?' · upgrade: '+esc(val(m.itens)):''}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Nenhuma manutenção registrada para este equipamento.</div>'}</div>`;
+  $('bRegMan').onclick=()=>{A={data:today(),tipoPat:r.dono,patrimonio:r.patrimonio,equip:r.novoNome||r.nome||''};path=['os'];fmode='form';go('man-novo')};
+  $('bEdit').onclick=()=>{editId=r.id;go('inv-novo')};
+  $('bLbl').onclick=()=>{SEL=new Set([r.id]);go('etiquetas')};
+  $('bDel').onclick=async e=>{const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Confirmar exclusão do cadastro';return}try{await delInv(r.id);go('inv-lista')}catch(err){b.textContent=saveErr(err)}};
+}
+
+/* ======== Etiquetas ======== */
+function qrSvg(text){
+  if(typeof qrcode!=='function')return '<svg viewBox="0 0 10 10"><rect width="10" height="10" fill="#eee"/></svg>';
+  const q=qrcode(0,'M');q.addData(text);q.make();const n=q.getModuleCount();let d='';
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))d+=`M${x} ${y}h1v1h-1z`;
+  return `<svg viewBox="-1 -1 ${n+2} ${n+2}" shape-rendering="crispEdges"><rect x="-1" y="-1" width="${n+2}" height="${n+2}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+}
+const qrText=id=>{const u=String(CFG.url||'').trim();return /^https?:\/\//.test(u)?u.replace(/#.*$/,'')+'#p-'+id:id};
+const logoOk=()=>/^data:image\/(png|jpeg|webp);base64,/.test(CFG.logo||'');
+function labelHTML(r){return `<div class="lbl"><div class="lg">${logoOk()?`<img src="${esc(CFG.logo)}" alt="Logo">`:'<b>ITS</b>'}</div><div class="pn"><small>PATRIMÔNIO</small><strong>${esc(r.patrimonio)}</strong></div>${qrSvg(qrText(r.id))}</div>`}
+let SEL=new Set();
+function vEtq(){
+  V.innerHTML=`<div class="card"><h2>Etiquetas 4,5 × 1,5 cm</h2><p class="help">Logo, nº de patrimônio e QR code. O QR leva ao cadastro do equipamento (com login) quando o link do site está nas Configurações; sem link, guarda só o ID (ex.: ITS-00123).</p>
+  <div class="tools" style="margin-top:12px"><input type="text" id="ebusca" placeholder="Filtrar equipamentos…" aria-label="Filtrar equipamentos"><button class="btn sm" id="eAll">Marcar todos</button><button class="btn sm" id="eNone">Limpar</button><button class="btn pri" id="ePrint">Imprimir selecionadas</button></div>
+  <p class="status" id="eMsg"></p><div id="elista"></div></div>
+  <div class="card" style="margin-top:14px"><h3>Pré-visualização em tamanho real</h3><div class="lgrid" id="eprev"></div></div>`;
+  $('ebusca').oninput=drawEtq;
+  $('eAll').onclick=()=>{for(const r of etqList())SEL.add(r.id);drawEtq()};
+  $('eNone').onclick=()=>{SEL.clear();drawEtq()};
+  $('elista').addEventListener('change',e=>{const c=e.target.closest('input[data-id]');if(!c)return;c.checked?SEL.add(c.dataset.id):SEL.delete(c.dataset.id);drawPrev()});
+  $('ePrint').onclick=()=>{const L=INV.filter(r=>SEL.has(r.id));if(!L.length){$('eMsg').textContent='Selecione ao menos um equipamento.';return}
+    $('printArea').innerHTML=L.map(labelHTML).join('');
+    $('eMsg').textContent='Abrindo a impressão… Se nada abrir, a impressão está bloqueada neste visualizador: abra o site no navegador (ex.: GitHub Pages) e imprima por lá.';
+    try{window.print()}catch{}};
+  drawEtq();
+}
+const etqList=()=>{const q=($('ebusca')?.value||'').trim().toLowerCase();return INV.filter(r=>!q||[r.id,r.nome,r.setor].some(x=>String(x||'').toLowerCase().includes(q))).sort((a,b)=>a.id.localeCompare(b.id))};
+function drawEtq(){
+  const L=$('elista');if(!L)return;const list=etqList();
+  L.innerHTML=list.length?`<div class="opts cols">${list.map(r=>`<label class="opt"><input type="checkbox" data-id="${esc(r.id)}"${SEL.has(r.id)?' checked':''}><span><b>${esc(r.id)}</b> ${esc(r.nome||'')}<br><small style="color:var(--mut)">${esc(r.setor||'')}</small></span></label>`).join('')}</div>`:`<div class="empty">Cadastre equipamentos no inventário para gerar etiquetas.</div>`;
+  drawPrev();
+}
+function drawPrev(){const P=$('eprev');if(!P)return;const L=INV.filter(r=>SEL.has(r.id));P.innerHTML=L.length?L.map(labelHTML).join(''):'<p class="help">Nenhuma etiqueta selecionada.</p>'}
+
+/* ======== Configurações ======== */
+function vCfg(){
+  V.innerHTML=`<div class="narrow"><form class="card" id="cform" novalidate><h2>Configurações</h2>
+   <div class="q"><span class="lab">Logo da etiqueta</span><p class="help">PNG ou JPG. Fica salvo junto com os dados.</p><div class="row"><div class="lbl" id="cprev">${labelHTML({id:'ITS-00123',patrimonio:'00123'})}</div><input type="file" id="clogo" accept="image/png,image/jpeg,image/webp" aria-label="Escolher logo"><button type="button" class="btn sm" id="cRmLogo">Remover logo</button></div></div>
+   <div class="q"><label for="curl">Link do site (para o QR code)</label><p class="help">Endereço onde o site fica publicado. O QR abre o cadastro do equipamento após o login.</p><input type="url" id="curl" value="${esc(CFG.url||'')}" placeholder="https://usuario.github.io/central-ti/"></div>
+   <p class="status" id="cMsg"></p><div class="nav"><span></span><button class="btn pri" type="submit">Salvar configurações</button></div></form>
+   <div class="card" style="margin-top:14px"><h3>Acesso</h3><p class="help" style="margin-top:6px">Usuários: Braulio, Mateus e Administrador. Senha padrão de todos: 260200. A senha só protege a tela de entrada; quem precisa ver os dados também precisa de acesso à página.</p></div>
+   <div class="card" style="margin-top:14px"><h3>Cópia dos dados</h3><p class="help" style="margin-top:6px">Copie tudo em JSON para guardar ou levar para outra versão do site; cole aqui para importar.</p>
+   <div class="row"><button class="btn" id="cExp" type="button">Copiar dados (JSON)</button></div>
+   <div class="q"><label for="cImp">Importar JSON</label><textarea id="cImp" placeholder='{"inventario":[…],"manutencoes":[…]}'></textarea></div>
+   <p class="status" id="cImpMsg"></p><div class="row"><button class="btn" id="cImpB" type="button">Importar</button></div></div></div>`;
+  let logo=CFG.logo||'';
+  $('clogo').onchange=e=>{const f=e.target.files[0];if(!f)return;const img=new Image(),u=URL.createObjectURL(f);img.onload=()=>{const s=Math.min(1,240/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);logo=c.toDataURL('image/png');URL.revokeObjectURL(u);$('cprev').querySelector('.lg').innerHTML=`<img src="${esc(logo)}" alt="Logo">`;$('cMsg').textContent='Logo carregado. Salve para aplicar.'};img.src=u};
+  $('cRmLogo').onclick=()=>{logo='';$('cprev').querySelector('.lg').innerHTML='<b>ITS</b>';$('cMsg').textContent='Salve para aplicar.'};
+  $('cform').onsubmit=async e=>{e.preventDefault();$('cMsg').textContent='Salvando…';try{await putCfg({...CFG,logo,url:$('curl').value.trim()});$('cMsg').textContent='Configurações salvas.'}catch(err){$('cMsg').textContent=saveErr(err)}};
+  $('cExp').onclick=async e=>{const t=JSON.stringify({inventario:INV,manutencoes:MAN},null,1);try{await navigator.clipboard.writeText(t);e.target.textContent='Copiado!'}catch{e.target.textContent='Não foi possível copiar'}setTimeout(()=>e.target.textContent='Copiar dados (JSON)',1800)};
+  $('cImpB').onclick=async()=>{const m=$('cImpMsg');let J;try{J=JSON.parse($('cImp').value)}catch{m.textContent='JSON inválido.';return}
+    const inv=Array.isArray(J.inventario)?J.inventario:[],man=Array.isArray(J.manutencoes)?J.manutencoes:[];let n=0;
+    try{for(const r of inv){const id=keyOf(r.dono,r.patrimonio);if(id&&!invById(id)){await putInv({...r,id});n++}}
+      const have=new Set(MAN.map(x=>x.criadoEm));for(const r of man){if(r.criadoEm&&have.has(r.criadoEm))continue;const {id,...rest}=r;await addMan(rest);n++}
+      m.textContent=`${n} itens importados.`}catch(err){m.textContent=saveErr(err)}};
+}
+
+if(user)start();else $('lpass').focus();
+}
+</script>
+</body>
+</html>
