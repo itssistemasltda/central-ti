@@ -200,6 +200,29 @@ table.inv{width:100%;border-collapse:collapse;background:var(--card);border:1px 
 .lbl .st{font-size:calc(var(--h)*.09*var(--k));line-height:1.25;font-weight:800;color:#000;margin-top:.8mm;padding-top:.2mm;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .lbl .dt{font-size:calc(var(--h)*.14*var(--k));line-height:1.05;font-weight:800;color:#000}
 
+/* ---------- administração ---------- */
+.btn.perigo{border-color:var(--err);color:var(--err)}
+.btn.perigo.conf{background:var(--err);color:#fff}
+.it .acts button.perigo{color:var(--err)}
+.it .acts button.perigo.conf{background:var(--err);color:#fff;border-color:var(--err)}
+.ind{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;margin-top:14px}
+.ind .card{margin:0}
+.barras{display:grid;gap:8px;margin-top:6px}
+.barra{display:grid;grid-template-columns:minmax(0,40%) 1fr auto;gap:10px;align-items:center;font-size:14px}
+.barra .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.barra .t{height:14px;background:var(--line);border-radius:0 4px 4px 0;overflow:hidden}
+.barra .t i{display:block;height:100%;background:var(--acc);border-radius:0 4px 4px 0;min-width:2px}
+.barra b{font-variant-numeric:tabular-nums;min-width:2.5em;text-align:right}
+.meses{display:flex;align-items:flex-end;gap:4px;height:150px;margin-top:10px;padding-bottom:22px;position:relative}
+.meses .m{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;position:relative}
+.meses .m i{display:block;width:100%;max-width:34px;background:var(--acc);border-radius:4px 4px 0 0;min-height:2px}
+.meses .m span{position:absolute;bottom:-20px;font-size:11px;color:var(--mut);white-space:nowrap}
+.meses .m em{font-style:normal;font-size:11px;font-weight:700;margin-bottom:2px}
+.altl .it{grid-template-columns:1fr}
+.altl .q1{font-size:13px;color:var(--mut)}
+.det{grid-column:1/-1;margin-top:6px;background:var(--bg);border-radius:10px;padding:8px 10px}
+.det dl.ficha{margin:0;font-size:14px}
+
 #areaImpressao{display:none}
 @media print{
   body{background:#fff}
@@ -227,6 +250,7 @@ table.inv{width:100%;border-collapse:collapse;background:var(--card);border:1px 
     <button class="tab" data-go="cadastros" data-g="cadastros">Cadastros</button>
     <button class="tab" data-go="inventario" data-g="inventario">Inventário</button>
     <button class="tab" data-go="etiquetas" data-g="etiquetas">Etiquetas</button>
+    <button class="tab" data-go="admin" data-g="admin" id="tabAdmin" hidden>Administração</button>
   </nav>
   <div class="prog" id="progW" hidden><i id="prog"></i></div>
 </header>
@@ -256,7 +280,8 @@ table.inv{width:100%;border-collapse:collapse;background:var(--card);border:1px 
 /* =================== CONFIGURAÇÃO =================== */
 var API_MAN='https://script.google.com/macros/s/AKfycbzvFC0lqccAd7dNy5MqCHTQGWKjtSaLBWAcC9eD2ZsWdLYPqKsCZE4egVJ8hAIuyooS/exec'; // Controle de manutenção
 var API_INV='https://script.google.com/macros/s/AKfycbyIjJX-qrMAPg7Q2lleI4gMVwDoD7mgAv0_De029u8zJ5WwbKGlbWTUNf5rHtf4IXFm/exec'; // Inventário
-var TECNICOS=['Braulio','Mateus'];
+var TECNICOS=['Administrador','Braulio','Mateus']; // acessos (cada um com a sua senha)
+var SENHA_MIN=6;
 var DONOS=['ITS','HBS','BSBS','PROHOSP','UPA'];
 var LOGO_ETQ_INV='logo-etiqueta.png';  // etiqueta térmica do inventário
 var LOGO_ETQ_MAN='logo_pb.png';        // etiqueta de manutenção (ribbon)
@@ -284,11 +309,15 @@ var LOGIN_MSG='';
 function sair(msg){SESS=null;salvarSessao();INVD.ok=false;MLD.ok=false;LOGIN_MSG=msg||'';route()}
 
 /* =================== APIs =================== */
+function erroAuth(t){return /^erro: (PIN|senha inválida)/.test(t)}
+function erroTroca(t){return /^erro: troque a senha/.test(t)}
+function exigirTroca(){if(SESS){SESS.troca=true;salvarSessao()}go('senha')}
 function postMan(b){return fetch(API_MAN,{method:'POST',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(b)}).then(function(r){return r.text()})}
 function man(b){return postMan(Object.assign({senha:SESS?SESS.senha:'',tecnico:SESS?SESS.tecnico:''},b))}
 function manJson(b){
   return man(b).then(function(t){
-    if(t.indexOf('erro: PIN')===0){sair('Sua senha não é mais aceita. Entre novamente — o que você estava preenchendo continua salvo.');throw new Error('auth')}
+    if(erroAuth(t)){sair('Sua senha não é mais aceita. Entre novamente — o que você estava preenchendo continua salvo.');throw new Error('auth')}
+    if(erroTroca(t)){exigirTroca();throw new Error('auth')}
     if(t.indexOf('erro')===0)throw new Error(t.replace(/^erro:\s*/,''));
     return JSON.parse(t);
   });
@@ -297,7 +326,7 @@ function inv(acao,dados){
   return fetch(API_INV,{method:'POST',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({acao:acao,senha:SESS?SESS.senha:'',tecnico:SESS?SESS.tecnico:''},dados||{}))})
    .then(function(r){return r.json()})
    .then(function(j){
-     if(!j.ok){if(j.auth===false&&acao!=='login')sair('Sua senha não é mais aceita. Entre novamente.');throw new Error(j.erro||'Erro ao falar com a planilha do inventário.')}
+     if(!j.ok){if(j.auth===false&&acao!=='login'&&acao!=='senha')sair('Sua senha não é mais aceita. Entre novamente.');else if(j.troca)exigirTroca();throw new Error(j.erro||'Erro ao falar com a planilha do inventário.')}
      return j;
    });
 }
@@ -345,8 +374,8 @@ function manDeInv(i){
 }
 
 /* =================== NAVEGAÇÃO =================== */
-var TITULOS={painel:'Painel',manut:'Registrar manutenção',cadastros:'Cadastros',equip:'Equipamento',inventario:'Inventário',item:'Ficha do equipamento',invform:'Cadastro do inventário',etiquetas:'Etiquetas',login:'Acesso'};
-var GRUPO={painel:'painel',manut:'manut',cadastros:'cadastros',equip:'cadastros',inventario:'inventario',item:'inventario',invform:'inventario',etiquetas:'etiquetas'};
+var TITULOS={painel:'Painel',manut:'Registrar manutenção',cadastros:'Cadastros',equip:'Equipamento',inventario:'Inventário',item:'Ficha do equipamento',invform:'Cadastro do inventário',etiquetas:'Etiquetas',login:'Acesso',senha:'Minha senha',admin:'Administração'};
+var GRUPO={painel:'painel',manut:'manut',cadastros:'cadastros',equip:'cadastros',inventario:'inventario',item:'inventario',invform:'inventario',etiquetas:'etiquetas',admin:'admin'};
 var R={name:'painel',arg:''};
 var PEND='';
 function go(h){if(location.hash==='#'+h)route();else location.hash=h}
@@ -366,14 +395,15 @@ document.addEventListener('click',function(e){
 $('bMenu').onclick=function(e){
   e.stopPropagation();var m=$('menu'),abrir=m.hidden;m.hidden=!abrir;this.setAttribute('aria-expanded',String(abrir));
   if(!abrir)return;
-  var it=[['painel','Painel'],['manut','Registrar manutenção'],['cadastros','Cadastros de manutenção'],['inventario','Inventário de equipamentos'],['invform','Novo equipamento no inventário'],['etiquetas/inv','Etiquetas de patrimônio (45 × 15)'],['etiquetas/manut','Etiquetas de manutenção (QR)']];
-  m.innerHTML='<div class="who">Técnico: <b>'+esc(SESS?SESS.tecnico:'')+'</b></div>'+it.map(function(x){return '<button type="button" data-go="'+x[0]+'">'+x[1]+'</button>'}).join('')+'<hr><button type="button" id="mSair">Sair</button>';
+  var it=[['painel','Painel'],['manut','Registrar manutenção'],['cadastros','Cadastros de manutenção'],['inventario','Inventário de equipamentos'],['invform','Novo equipamento no inventário'],['etiquetas/inv','Etiquetas de patrimônio (45 × 15)'],['etiquetas/manut','Etiquetas de manutenção (QR)'],['senha',SESS&&SESS.admin?'Senhas (minha e dos técnicos)':'Trocar minha senha']];
+  if(SESS&&SESS.admin)it.splice(1,0,['admin','Administração: indicadores, registros e alterações']);
+  m.innerHTML='<div class="who">'+(SESS&&SESS.admin?'Acesso':'Técnico')+': <b>'+esc(SESS?SESS.tecnico:'')+'</b></div>'+it.map(function(x){return '<button type="button" data-go="'+x[0]+'">'+x[1]+'</button>'}).join('')+'<hr><button type="button" id="mSair">Sair</button>';
   $('mSair').onclick=function(){m.hidden=true;sair()};
 };
 function moldura(){
   var logado=!!SESS;
-  $('tabs').hidden=!logado;$('bMenu').hidden=!logado;$('menu').hidden=true;
-  $('quem').innerHTML=logado?'Técnico: <b>'+esc(SESS.tecnico)+'</b>':'Manutenção e inventário';
+  $('tabs').hidden=!logado||!!SESS.troca;$('tabAdmin').hidden=!(logado&&SESS.admin);$('bMenu').hidden=!logado||!!SESS.troca;$('menu').hidden=true;
+  $('quem').innerHTML=logado?(SESS.admin?'Acesso':'Técnico')+': <b>'+esc(SESS.tecnico)+'</b>':'Manutenção e inventário';
   $('titulo').textContent=TITULOS[R.name]||'Central de TI';
   [].forEach.call(document.querySelectorAll('.tab'),function(t){var on=t.getAttribute('data-g')===GRUPO[R.name];t.setAttribute('aria-current',on?'page':'false');if(on&&logado)try{t.scrollIntoView({block:'nearest',inline:'nearest'})}catch(e){}});
   $('bar').hidden=true;$('progW').hidden=true;app.className='';
@@ -384,6 +414,8 @@ function route(){
   R={name:(i<0?h:h.slice(0,i))||'painel',arg:i<0?'':decodeURIComponent(h.slice(i+1))};
   if(!V[R.name])R.name='painel';
   if(!SESS&&R.name!=='equip'){PEND=location.hash.slice(1);R.name='login';moldura();return telaLogin()}
+  if(SESS&&SESS.troca&&R.name!=='senha'){if(R.name!=='login'&&R.name!=='painel')PEND=location.hash.slice(1);R.name='senha'}
+  if(R.name==='admin'&&SESS&&!SESS.admin)R.name='painel';
   moldura();scrollTo(0,0);
   V[R.name](R.arg);
 }
@@ -397,7 +429,7 @@ function erroCarga(e){if(e&&e.message==='auth')return '';return '<div class="car
 
 /* =================== LOGIN (modelo do inventário) =================== */
 function loginForm(id,texto){
-  return '<div id="'+id+'"><label class="l" for="'+id+'Tec">Técnico</label><select id="'+id+'Tec">'+TECNICOS.map(function(t){return '<option'+(t===store('central_tec')?' selected':'')+'>'+esc(t)+'</option>'}).join('')+'</select>'+
+  return '<div id="'+id+'"><label class="l" for="'+id+'Tec">Usuário</label><select id="'+id+'Tec">'+TECNICOS.map(function(t){return '<option'+(t===store('central_tec')?' selected':'')+'>'+esc(t)+'</option>'}).join('')+'</select>'+
     '<label class="l" for="'+id+'Senha">Senha</label><input id="'+id+'Senha" type="password" inputmode="numeric" autocomplete="current-password">'+
     '<p class="msg" id="'+id+'Msg"></p><div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn pri" type="button" id="'+id+'Ent">'+(texto||'Entrar')+'</button></div></div>';
 }
@@ -413,36 +445,98 @@ function ligarLogin(id,depois){
 }
 function entrar(tec,senha){
   SESS={tecnico:tec,senha:senha};
-  var pI=inv('login').then(function(){return true},function(e){return e});
-  var pM=postMan({acao:'login',senha:senha,tecnico:tec}).then(function(t){return t.indexOf('ok')===0?true:new Error(t)},function(e){return e});
+  var pI=inv('login').then(function(j){return j},function(e){return e});
+  var pM=postMan({acao:'login',senha:senha,tecnico:tec}).then(function(t){
+    if(t.indexOf('ok ')!==0)return new Error(t);
+    try{return JSON.parse(t.slice(3))}catch(e){return {nome:tec}}
+  },function(e){return e});
   return Promise.all([pI,pM]).then(function(r){
-    var okI=r[0]===true,okM=r[1]===true;
+    var okI=!(r[0] instanceof Error),okM=!(r[1] instanceof Error);
     if(!okI&&!okM){
       SESS=null;
       var semRede=(r[0] instanceof TypeError)&&(r[1] instanceof TypeError);
-      throw new Error(semRede?'Sem conexão. Tente de novo.':(/muitas tentativas/.test(String(r[1]&&r[1].message))?'Muitas tentativas erradas. Aguarde 10 minutos.':'Senha incorreta.'));
+      var muitas=/muitas tentativas/i.test(String(r[0]&&r[0].message)+String(r[1]&&r[1].message));
+      throw new Error(semRede?'Sem conexão. Tente de novo.':(muitas?'Muitas tentativas erradas. Aguarde 10 minutos.':'Usuário ou senha incorretos.'));
     }
-    SESS.inv=okI;SESS.man=okM;salvarSessao();store('central_tec',tec);
+    var info=okM?r[1]:r[0];
+    SESS.inv=okI;SESS.man=okM;SESS.admin=!!info.admin||tec==='Administrador';
+    SESS.troca=!!((okM&&r[1].troca)||(okI&&r[0].troca));
+    salvarSessao();store('central_tec',tec);
     INVD.ok=false;MLD.ok=false;LOGIN_MSG='';
   });
 }
 function telaLogin(){
   var p=PEND;
-  var txt=/^item\//.test(p)?'Entre para ver a ficha do equipamento <b>'+esc(decodeURIComponent(p.slice(5)))+'</b>.':'Entre para acessar a manutenção e o inventário.';
+  var txt=/^item\//.test(p)?'Entre para ver a ficha do equipamento <b>'+esc(decodeURIComponent(p.slice(5)))+'</b>.':'Escolha o seu usuário e digite a sua senha.';
   app.className='narrow';
   app.innerHTML='<div class="card login"><h2>Acesso restrito</h2><p class="muted" style="margin-top:6px">'+txt+'</p>'+(LOGIN_MSG?'<div class="alerta" style="margin-top:10px">'+esc(LOGIN_MSG)+'</div>':'')+loginForm('lg')+'</div>';
-  ligarLogin('lg',function(){var d=PEND||'painel';PEND='';if(location.hash==='#'+d)route();else location.hash=d});
+  ligarLogin('lg',function(){var d=SESS.troca?'senha':(PEND||'painel');if(!SESS.troca)PEND='';if(location.hash==='#'+d)route();else location.hash=d});
   $('lgSenha').focus();
 }
 
-/* =================== PAINEL =================== */
+/* =================== SENHAS =================== */
 var V={};
+V.senha=function(){
+  var primeira=!!SESS.troca;
+  app.className='narrow';
+  app.innerHTML='<div class="card login" style="margin-top:10px"><h2>'+(primeira?'Crie a sua senha':'Trocar minha senha')+'</h2>'+
+    (primeira?'<p class="muted" style="margin-top:6px">Olá, <b>'+esc(SESS.tecnico)+'</b>. Você entrou com a senha inicial. Antes de continuar, crie uma senha só sua.</p>':'<p class="muted" style="margin-top:6px">Usuário: <b>'+esc(SESS.tecnico)+'</b></p>')+
+    (primeira?'':'<label class="l" for="sAtual">Senha atual</label><input id="sAtual" type="password" autocomplete="current-password">')+
+    '<label class="l" for="sNova">Nova senha</label><input id="sNova" type="password" autocomplete="new-password"><p class="muted" style="margin:4px 0 0">Pelo menos '+SENHA_MIN+' caracteres (letras e/ou números). Não use 1234.</p>'+
+    '<label class="l" for="sConf">Repita a nova senha</label><input id="sConf" type="password" autocomplete="new-password">'+
+    '<p class="msg" id="sMsg"></p><div class="row" style="justify-content:flex-end;margin-top:8px">'+(primeira?'<button class="btn" type="button" id="sSair">Sair</button>':'')+'<button class="btn pri" type="button" id="sOk">'+(primeira?'Criar senha e continuar':'Salvar nova senha')+'</button></div></div>'+
+    (SESS.admin&&!primeira?'<div class="card login" style="margin-top:14px"><h3>Senhas dos técnicos</h3><p class="muted">Se alguém esqueceu a senha, volte para a senha inicial (<b>1234</b>). No próximo acesso a pessoa cria uma nova.</p><div id="rLista"></div><p class="msg" id="rMsg"></p></div>':'');
+  var m=$('sMsg');
+  if($('sSair'))$('sSair').onclick=function(){sair()};
+  $('sOk').onclick=function(){
+    var atual=primeira?SESS.senha:$('sAtual').value,nova=$('sNova').value,conf=$('sConf').value;m.className='msg';
+    if(!primeira&&!atual){m.textContent='Digite a senha atual.';return}
+    if(nova.length<SENHA_MIN){m.textContent='A nova senha precisa ter pelo menos '+SENHA_MIN+' caracteres.';return}
+    if(nova==='1234'){m.textContent='Escolha uma senha diferente da senha inicial.';return}
+    if(nova!==conf){m.textContent='As duas senhas não são iguais.';return}
+    if(!primeira&&nova===atual){m.textContent='A nova senha é igual à atual.';return}
+    var b=this;b.disabled=true;m.textContent='Salvando…';
+    trocarSenhaNosDois(atual,nova).then(function(){
+      SESS.senha=nova;SESS.troca=false;salvarSessao();
+      if(primeira){var d=PEND||'painel';PEND='';if(location.hash==='#'+d)route();else location.hash=d}
+      else{b.disabled=false;$('sAtual').value=$('sNova').value=$('sConf').value='';m.className='msg ok';m.textContent='✓ Senha trocada. Use a nova senha no próximo acesso.'}
+    }).catch(function(e){b.disabled=false;m.textContent=e.message});
+  };
+  (primeira?$('sNova'):$('sAtual')).focus();
+  if($('rLista')){
+    $('rLista').innerHTML=TECNICOS.filter(function(n){return n!==SESS.tecnico}).map(function(n){return '<div class="row" style="justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)"><b>'+esc(n)+'</b><button type="button" class="btn sm" data-reset="'+esc(n)+'">Voltar para 1234</button></div>'}).join('');
+    $('rLista').onclick=function(e){
+      var b=e.target.closest('[data-reset]');if(!b)return;var n=b.dataset.reset,rm=$('rMsg');
+      if(!b.dataset.conf){b.dataset.conf=1;b.textContent='Confirmar: voltar '+n+' para 1234?';b.classList.add('pri');return}
+      b.disabled=true;rm.className='msg';rm.textContent='Aplicando…';
+      resetarNosDois(n).then(function(){b.disabled=false;delete b.dataset.conf;b.classList.remove('pri');b.textContent='Voltar para 1234';rm.className='msg ok';rm.textContent='✓ A senha de '+n+' voltou para 1234. No próximo acesso, '+n+' vai criar uma nova.'})
+       .catch(function(e2){b.disabled=false;rm.textContent=e2.message});
+    };
+  }
+};
+/* troca/reset nos dois Apps Scripts (cada planilha guarda as senhas) */
+function nosDois(acao,dados){
+  var pI=SESS.inv?fetch(API_INV,{method:'POST',credentials:'omit',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({acao:acao,senha:SESS.senha,tecnico:SESS.tecnico},dados))}).then(function(r){return r.json()}):Promise.resolve({ok:true,pulou:1});
+  var pM=SESS.man?postMan(Object.assign({acao:acao,senha:SESS.senha,tecnico:SESS.tecnico},dados)).then(function(t){try{return JSON.parse(t)}catch(e){return {ok:false,erro:t.replace(/^erro:\s*/,'')}}}):Promise.resolve({ok:true,pulou:1});
+  return Promise.all([pI.catch(function(){return {ok:false,erro:'sem conexão'}}),pM.catch(function(){return {ok:false,erro:'sem conexão'}})]).then(function(r){
+    if(r[0].ok&&r[1].ok)return;
+    var auth=function(x){return !x.ok&&/incorretos|inválida/i.test(x.erro||'')};
+    if((auth(r[0])||r[0].pulou)&&(auth(r[1])||r[1].pulou))throw new Error(acao==='senha'?'A senha atual não confere.':'Sua senha não foi aceita. Saia e entre de novo.');
+    var falhou=[];if(!r[0].ok)falhou.push('inventário ('+(r[0].erro||'erro')+')');if(!r[1].ok)falhou.push('manutenção ('+(r[1].erro||'erro')+')');
+    var igual=(r[0].erro&&r[0].erro===r[1].erro);
+    throw new Error(igual?r[0].erro:(r[0].ok||r[1].ok?'Só uma das planilhas aceitou. Toque de novo para terminar — ':'Não foi possível: ')+falhou.join(' e ')+'.');
+  });
+}
+function trocarSenhaNosDois(atual,nova){var s0=SESS.senha;SESS.senha=atual;return nosDois('senha',{nova:nova}).finally(function(){SESS.senha=s0})}
+function resetarNosDois(n){return nosDois('resetar',{alvo:n})}
+
+/* =================== PAINEL =================== */
 V.login=telaLogin;
 V.painel=function(){
   var rasc=MF.temRascunho();
   app.innerHTML=(rasc?'<div class="draft"><span>Há um registro de manutenção em andamento ('+esc(rasc)+').</span><button type="button" class="link" data-go="manut">Continuar</button></div>':'')+
    '<h2>Olá, '+esc(SESS.tecnico)+'</h2>'+
-   '<div class="acoes"><button class="btn pri" data-go="manut">Registrar manutenção</button><button class="btn" data-go="invform">Novo equipamento</button><button class="btn" data-go="cadastros">Consultar cadastros</button><button class="btn" data-go="etiquetas">Imprimir etiquetas</button></div>'+
+   '<div class="acoes"><button class="btn pri" data-go="manut">Registrar manutenção</button><button class="btn" data-go="invform">Novo equipamento</button><button class="btn" data-go="cadastros">Consultar cadastros</button><button class="btn" data-go="etiquetas">Imprimir etiquetas</button>'+(SESS.admin?'<button class="btn" data-go="admin">Administração</button>':'')+'</div>'+
    '<h3 style="margin-top:24px">Manutenção</h3>'+aviso('man')+'<div class="kpis" id="kM"><p class="muted">Carregando…</p></div>'+
    '<h3 style="margin-top:24px">Inventário</h3>'+aviso('inv')+'<div class="kpis" id="kI"><p class="muted">Carregando…</p></div>';
   var k=function(n,t,go,al){return '<button type="button" class="kpi'+(al&&n?' alert':'')+'" data-go="'+go+'"><b>'+n+'</b><span>'+t+'</span></button>'};
@@ -629,7 +723,8 @@ function enviar(){
   var m=$('mmsg');bNext.disabled=true;bNext.textContent='Enviando…';m.textContent='';
   man(answered())
    .then(function(t){
-     if(t.indexOf('erro: PIN')===0){bNext.disabled=false;saveDraft();sair('Sua senha não é mais aceita. Entre novamente — o registro continua salvo.');return}
+     if(erroAuth(t)){bNext.disabled=false;saveDraft();sair('Sua senha não é mais aceita. Entre novamente — o registro continua salvo.');return}
+     if(erroTroca(t)){bNext.disabled=false;saveDraft();exigirTroca();return}
      if(t.indexOf('ok')!==0)throw new Error(t.slice(0,120)||'resposta vazia');
      A.__rid=t.slice(2).trim();bNext.disabled=false;store('rascunho',null);mode='done';MLD.ok=false;render();scrollTo(0,0)})
    .catch(function(err){bNext.disabled=false;bNext.textContent='Tentar de novo';m.textContent='Não foi possível enviar ('+(err&&err.message||'sem conexão')+'). Verifique a internet e tente de novo.'});
@@ -693,7 +788,7 @@ V.cadastros=function(arg){
   app.innerHTML='<p class="load">Carregando cadastros…</p>';
   Promise.all([loadMan(),SESS.inv?loadInv().catch(function(){}):0]).then(function(){
     var setores={};MLD.lista.forEach(function(x){if(x.setor)setores[x.setor]=1});
-    app.innerHTML='<div class="row" style="justify-content:space-between;margin-bottom:10px"><h2>Cadastros de manutenção</h2><button type="button" class="btn sm" id="cRec">Atualizar</button></div><div class="fbar"><input id="cq" type="search" placeholder="Buscar nome, setor, patrimônio ou ID" autocomplete="off"><select id="cse" aria-label="Setor"><option value="">Todos os setores</option>'+
+    app.innerHTML=(FLASH_C?'<div class="alerta">'+FLASH_C+'</div>':'')+'<div class="row" style="justify-content:space-between;margin-bottom:10px"><h2>Cadastros de manutenção</h2><button type="button" class="btn sm" id="cRec">Atualizar</button></div><div class="fbar"><input id="cq" type="search" placeholder="Buscar nome, setor, patrimônio ou ID" autocomplete="off"><select id="cse" aria-label="Setor"><option value="">Todos os setores</option>'+
       Object.keys(setores).sort().map(function(s){return '<option>'+esc(s)+'</option>'}).join('')+'</select></div><div class="fchips" id="cch"></div><div class="cnt" id="ccnt"></div><div class="list" id="cls"></div>';
     var q=$('cq'),se=$('cse');q.value=FC.q;se.value=FC.setor;
     q.oninput=function(){FC.q=q.value;cadList()};se.onchange=function(){FC.setor=se.value;cadList()};
@@ -702,10 +797,13 @@ V.cadastros=function(arg){
       var b=e.target.closest('button[data-a]');if(!b)return;var x=MLD.lista[+b.dataset.i];
       if(b.dataset.a==='reg')MF.registrar({id:x.id,pc:x.pc,setor:x.setor,dono:x.id.split('-')[0],pat:x.id.slice(x.id.indexOf('-')+1)});
       else if(b.dataset.a==='etq'){ETQPRE={id:x.id};go('etiquetas/manut')}
+      else if(b.dataset.a==='exc')confirmar(b,'Confirmar: excluir '+x.id+'?',function(){
+        return manJson({acao:'excluirEquip',id:x.id}).then(function(d){if(!d.ok)throw new Error(d.erro);MLD.ok=false;FLASH_C='Equipamento <b>'+esc(x.id)+'</b> movido para a aba Excluídos da planilha. Os registros de manutenção dele continuam.';V.cadastros()})});
     });
-    cadList();
+    FLASH_C='';cadList();
   }).catch(function(e){app.innerHTML=erroCarga(e)});
 };
+var FLASH_C='';
 function cadList(){
   var L=MLD.lista,Q=sem(FC.q).trim(),idx=[];
   var b=[];L.forEach(function(x,i){
@@ -725,7 +823,7 @@ function cadList(){
       '<div class="s">'+esc(x.setor||'Sem setor')+(x.pat?' · Patrimônio '+esc(x.pat):'')+(iv?' · <span class="tag uso">no inventário</span>':'')+'</div>'+
       '<div class="s">'+(x.ultima?'Última: '+br(x.ultima)+' · '+esc(x.ultTipo)+(x.ultTec?' — '+esc(x.ultTec):''):'Sem manutenções registradas')+(x.qtd?' · '+x.qtd+' registro'+(x.qtd===1?'':'s'):'')+'</div></div>'+
       '<div class="dt">Próxima preventiva<b>'+(x.proxima?br(x.proxima):'—')+'</b>'+(txt?'<span class="'+cls+'">'+txt+'</span>':'')+'</div>'+
-      '<div class="acts"><button type="button" data-go="'+rota('equip',x.id)+'">Ver detalhes</button><button type="button" data-a="reg" data-i="'+i+'">Registrar manutenção</button><button type="button" data-a="etq" data-i="'+i+'">Etiqueta</button>'+(iv?'<button type="button" data-go="'+rota('item',iv.patrimonio)+'">Inventário</button>':'')+'</div></div>';
+      '<div class="acts"><button type="button" data-go="'+rota('equip',x.id)+'">Ver detalhes</button><button type="button" data-a="reg" data-i="'+i+'">Registrar manutenção</button><button type="button" data-a="etq" data-i="'+i+'">Etiqueta</button>'+(SESS.admin?'<button type="button" class="perigo" data-a="exc" data-i="'+i+'">Excluir</button>':'')+(iv?'<button type="button" data-go="'+rota('item',iv.patrimonio)+'">Inventário</button>':'')+'</div></div>';
   }).join(''):'<p class="load">Nenhum equipamento encontrado.</p>';
 }
 
@@ -783,8 +881,155 @@ function desenharEquip(d,key,ehId){
   }
 }
 
+
+/* =================== ADMINISTRAÇÃO (só Administrador) =================== */
+/* botão de confirmação em 2 toques: 1º toque pede confirmação, 2º executa */
+function confirmar(b,texto,fn,msgEl){
+  if(!b.dataset.conf){
+    var orig=b.textContent;b.dataset.conf=1;b.dataset.orig=orig;b.textContent=texto;b.classList.add('conf');
+    setTimeout(function(){if(b.dataset.conf&&!b.disabled){delete b.dataset.conf;b.textContent=orig;b.classList.remove('conf')}},6000);return;
+  }
+  b.disabled=true;b.textContent='Excluindo…';
+  Promise.resolve().then(fn).catch(function(e){b.disabled=false;delete b.dataset.conf;b.textContent=b.dataset.orig;b.classList.remove('conf');
+    var m=msgEl||b.closest('.it,.card')&&b.closest('.it,.card').querySelector('.msg');var t='Não foi possível excluir: '+(e&&e.message||'sem conexão');if(m){m.className='msg';m.textContent=t}else alert(t)});
+}
+var ADM={reg:null,alt:null,per:'12m',fr:{q:'',tec:'',tipo:'',setor:''},fa:{q:'',usr:'',sis:'',acao:''},vis:20};
+function loadReg(force){if(ADM.reg&&!force)return Promise.resolve();return manJson({acao:'registros'}).then(function(d){if(!d.ok)throw new Error(d.erro);ADM.reg=d.registros||[]})}
+function loadAlt(force){
+  if(ADM.alt&&!force)return Promise.resolve();
+  var pM=SESS.man?manJson({acao:'alteracoes'}).then(function(d){return d.alteracoes||[]}):Promise.resolve([]);
+  var pI=SESS.inv?inv('alteracoes').then(function(j){return j.alteracoes||[]}):Promise.resolve([]);
+  return Promise.all([pM,pI]).then(function(r){ADM.alt=r[0].concat(r[1]).sort(function(a,b){return a.quando<b.quando?1:a.quando>b.quando?-1:0})});
+}
+V.admin=function(arg){
+  var t=/^(registros|alteracoes|indicadores)$/.test(arg)?arg:'indicadores';
+  app.innerHTML='<div class="sub2"><button type="button" aria-pressed="'+(t==='indicadores')+'" data-go="admin/indicadores">Indicadores</button><button type="button" aria-pressed="'+(t==='registros')+'" data-go="admin/registros">Registros de manutenção</button><button type="button" aria-pressed="'+(t==='alteracoes')+'" data-go="admin/alteracoes">Alterações</button><button type="button" data-go="senha">Senhas</button></div><div id="admBody"><p class="load">Carregando…</p></div>';
+  if(!SESS.man&&t!=='alteracoes'){$('admBody').innerHTML=aviso('man');return}
+  ({indicadores:admInd,registros:admReg,alteracoes:admAlt})[t]();
+};
+
+/* ---------- indicadores ---------- */
+function noPeriodo(d,per){
+  if(per==='tudo')return true;var h=new Date(),ini;
+  if(per==='mes')ini=new Date(h.getFullYear(),h.getMonth(),1);
+  else if(per==='30d')ini=new Date(h.getTime()-30*864e5);
+  else ini=new Date(h.getFullYear(),h.getMonth()-11,1);
+  return String(d).slice(0,10)>=ini.getFullYear()+'-'+String(ini.getMonth()+1).padStart(2,'0')+'-'+String(ini.getDate()).padStart(2,'0');
+}
+function contar(lista,fn){var o={};lista.forEach(function(x){[].concat(fn(x)).forEach(function(k){k=String(k||'').trim();if(k)o[k]=(o[k]||0)+1})});return Object.keys(o).map(function(k){return [k,o[k]]}).sort(function(a,b){return b[1]-a[1]||a[0].localeCompare(b[0],'pt')})}
+function barras(pares,max,vazio){
+  if(!pares.length)return '<p class="muted">'+(vazio||'Sem dados no período.')+'</p>';
+  var m=Math.max.apply(null,pares.map(function(p){return p[1]}));pares=pares.slice(0,max||8);
+  return '<div class="barras">'+pares.map(function(p){return '<div class="barra" title="'+esc(p[0])+': '+p[1]+'"><span class="n">'+esc(p[0])+'</span><span class="t"><i style="width:'+(100*p[1]/m).toFixed(1)+'%"></i></span><b>'+p[1]+'</b></div>'}).join('')+'</div>';
+}
+function admInd(){
+  var B=$('admBody');
+  Promise.all([loadReg(),loadMan()]).then(function(){
+    var per=ADM.per,L=ADM.reg.filter(function(x){return noPeriodo(x.data,per)});
+    var tipo=function(t){return L.filter(function(x){return x.tipo===t}).length};
+    var pcs={};L.forEach(function(x){if(x.id||x.pc)pcs[x.id||x.pc]=1});
+    var c={ok:0,mes:0,atr:0,sem:0};MLD.lista.forEach(function(x){c[catPrev(x)]++});
+    /* registros por mês (12 meses) */
+    var h=new Date(),meses=[];for(var i=11;i>=0;i--){var d=new Date(h.getFullYear(),h.getMonth()-i,1);meses.push({k:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'),r:['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][d.getMonth()]+'/'+String(d.getFullYear()).slice(2),c:['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][d.getMonth()],n:0})}
+    ADM.reg.forEach(function(x){var m=meses.filter(function(y){return y.k===String(x.data).slice(0,7)})[0];if(m)m.n++});
+    var mm=Math.max(1,Math.max.apply(null,meses.map(function(m){return m.n})));
+    var k=function(n,t,al,go){return '<button type="button" class="kpi'+(al&&n?' alert':'')+'"'+(go?' data-go="'+go+'"':' style="cursor:default"')+'><b>'+n+'</b><span>'+t+'</span></button>'};
+    B.innerHTML='<div class="row" style="justify-content:space-between"><h2>Indicadores de manutenção</h2><div class="row"><select id="aPer" aria-label="Período" style="width:auto"><option value="mes">Este mês</option><option value="30d">Últimos 30 dias</option><option value="12m">Últimos 12 meses</option><option value="tudo">Tudo</option></select><button type="button" class="btn sm" id="aRec">Atualizar</button></div></div>'+
+      '<div class="kpis">'+k(L.length,'registros no período')+k(tipo('Programada'),'preventivas (Programada)')+k(tipo('Eventual'),'eventuais')+k(tipo('Upgrade'),'upgrades')+k(Object.keys(pcs).length,'computadores atendidos')+k(L.filter(function(x){return x.renomear}).length,'computadores a renomear')+'</div>'+
+      '<h3 style="margin-top:22px">Preventivas hoje</h3><div class="kpis">'+k(c.ok,'em dia',0,'cadastros/todos')+k(c.mes,'vencem em até 30 dias',1,'cadastros/mes')+k(c.atr,'atrasadas',1,'cadastros/atr')+k(c.sem,'sem preventiva registrada',0,'cadastros/sem')+'</div>'+
+      '<div class="ind">'+
+        '<div class="card" style="grid-column:1/-1"><h3>Registros por mês (últimos 12 meses)</h3><div class="meses">'+meses.map(function(m){return '<div class="m" title="'+m.r+': '+m.n+' registro'+(m.n===1?'':'s')+'">'+(m.n?'<em>'+m.n+'</em>':'')+'<i style="height:'+(m.n?Math.max(2,100*m.n/mm):0)+'%"></i><span>'+m.c+'</span></div>'}).join('')+'</div></div>'+
+        '<div class="card"><h3>Por técnico</h3>'+barras(contar(L,function(x){return x.tec}))+'</div>'+
+        '<div class="card"><h3>Por tipo</h3>'+barras(contar(L,function(x){return x.tipo}))+'</div>'+
+        '<div class="card"><h3>Setores com mais atendimentos</h3>'+barras(contar(L,function(x){return x.setor}),8)+'</div>'+
+        '<div class="card"><h3>Computadores com mais atendimentos</h3>'+barras(contar(L,function(x){return x.pc}),8)+'</div>'+
+        '<div class="card"><h3>Defeitos encontrados</h3>'+barras(contar(L,function(x){return x.defeito}),8,'Nenhum defeito registrado no período.')+'</div>'+
+        '<div class="card"><h3>Peças e itens instalados</h3>'+barras(contar(L,function(x){return String(x.itens||'').split(/\s*,\s*/)}),8,'Nenhum item instalado no período.')+'</div>'+
+      '</div><p class="muted" style="margin-top:12px">Os números vêm da aba Respostas da planilha de manutenção. A planilha também continua com a aba Indicadores.</p>';
+    $('aPer').value=per;$('aPer').onchange=function(e){ADM.per=e.target.value;admInd()};
+    $('aRec').onclick=function(){ADM.reg=null;MLD.ok=false;B.innerHTML='<p class="load">Carregando…</p>';admInd()};
+  }).catch(function(e){B.innerHTML=erroCarga(e)});
+}
+
+/* ---------- registros de manutenção ---------- */
+function admReg(){
+  var B=$('admBody');
+  loadReg().then(function(){
+    var F=ADM.fr,uniq=function(k){var o={};ADM.reg.forEach(function(x){if(x[k])o[x[k]]=1});return Object.keys(o).sort(function(a,b){return a.localeCompare(b,'pt')})};
+    var sel=function(id,lab,k,v){return '<select id="'+id+'" aria-label="'+lab+'" style="width:auto"><option value="">'+lab+'</option>'+uniq(k).map(function(o){return '<option'+(o===v?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'</select>'};
+    B.innerHTML=(FLASH_R?'<div class="alerta">'+FLASH_R+'</div>':'')+'<div class="row" style="justify-content:space-between;margin-bottom:10px"><h2>Registros de manutenção</h2><button type="button" class="btn sm" id="rRec">Atualizar</button></div>'+
+      '<div class="ibar"><input id="rq" type="search" placeholder="Buscar computador, ID, setor, OS…" value="'+esc(F.q)+'">'+sel('rTec','Todos os técnicos','tec',F.tec)+sel('rTipo','Todos os tipos','tipo',F.tipo)+sel('rSet','Todos os setores','setor',F.setor)+
+      '<select id="rPer" aria-label="Período" style="width:auto"><option value="tudo">Todo o período</option><option value="mes">Este mês</option><option value="30d">Últimos 30 dias</option><option value="12m">Últimos 12 meses</option></select></div>'+
+      '<div class="cnt" id="rCnt"></div><div class="list" id="rLs"></div><div class="row" style="justify-content:center;margin-top:12px"><button type="button" class="btn" id="rMais" hidden>Mostrar mais</button></div>'+
+      '<p class="muted" style="margin-top:10px">Excluir move o registro para a aba <b>Excluídos</b> da planilha (dá para recuperar copiando de volta).</p>';
+    FLASH_R='';
+    $('rPer').value=F.per||'tudo';
+    var up=function(){F.q=$('rq').value;F.tec=$('rTec').value;F.tipo=$('rTipo').value;F.setor=$('rSet').value;F.per=$('rPer').value;ADM.vis=20;regList()};
+    ['rq','rTec','rTipo','rSet','rPer'].forEach(function(id){$(id).addEventListener(id==='rq'?'input':'change',up)});
+    $('rRec').onclick=function(){ADM.reg=null;B.innerHTML='<p class="load">Carregando…</p>';admReg()};
+    $('rMais').onclick=function(){ADM.vis+=20;regList()};
+    $('rLs').addEventListener('click',function(e){
+      var b=e.target.closest('button[data-r]');if(!b)return;var x=ADM.reg[+b.dataset.i];
+      if(b.dataset.r==='det'){var d=b.closest('.it').querySelector('.det');d.hidden=!d.hidden;b.textContent=d.hidden?'Ver detalhes':'Fechar detalhes';return}
+      if(b.dataset.r==='exc')confirmar(b,'Confirmar: excluir este registro?',function(){
+        return manJson({acao:'excluirRegistro',linha:x.linha,carimbo:x.carimbo}).then(function(d){if(!d.ok)throw new Error(d.erro);ADM.reg=null;ADM.alt=null;MLD.ok=false;FLASH_R='Registro de '+esc(br(x.data))+' ('+esc(x.pc||x.id)+') movido para a aba Excluídos.';admReg()})});
+    });
+    regList();
+  }).catch(function(e){B.innerHTML=erroCarga(e)});
+}
+var FLASH_R='';
+function regList(){
+  var F=ADM.fr,Q=sem(F.q).trim(),idx=[];
+  ADM.reg.forEach(function(x,i){
+    if(F.tec&&x.tec!==F.tec)return;if(F.tipo&&x.tipo!==F.tipo)return;if(F.setor&&x.setor!==F.setor)return;if(F.per&&!noPeriodo(x.data,F.per))return;
+    if(Q&&sem([x.pc,x.pcAntigo,x.id,x.setor,x.os,x.tec,x.tipo].join(' ')).indexOf(Q)<0)return;idx.push(i)});
+  $('rCnt').textContent=idx.length+' registro'+(idx.length===1?'':'s')+(idx.length!==ADM.reg.length?' de '+ADM.reg.length:'');
+  $('rMais').hidden=idx.length<=ADM.vis;
+  $('rLs').innerHTML=idx.length?idx.slice(0,ADM.vis).map(function(i){
+    var x=ADM.reg[i];
+    return '<div class="it"><div><div class="nm">'+esc(br(x.data))+' · '+esc(x.tipo||'—')+(x.id?'<span class="id">'+esc(x.id)+'</span>':'')+'</div>'+
+      '<div class="s">'+esc(x.pc||'(sem nome)')+(x.pcAntigo?' (antes '+esc(x.pcAntigo)+')':'')+' · '+esc(x.setor||'Sem setor')+'</div>'+
+      '<div class="s">Técnico: '+esc(x.tec||'—')+(x.os?' · OS '+esc(x.os):'')+'</div></div><div></div>'+
+      '<div class="acts"><button type="button" data-r="det" data-i="'+i+'">Ver detalhes</button><button type="button" class="perigo" data-r="exc" data-i="'+i+'">Excluir</button></div>'+
+      '<div class="det" hidden><dl class="ficha">'+Object.keys(x.campos).map(function(k){var v=x.campos[k];return '<dt>'+esc(k)+'</dt><dd>'+esc(k==='Data da Execução'?br(v):v)+'</dd>'}).join('')+'</dl></div><p class="msg" style="grid-column:1/-1;margin:0"></p></div>';
+  }).join(''):'<p class="load">Nenhum registro encontrado.</p>';
+}
+
+/* ---------- alterações de cadastro ---------- */
+function admAlt(){
+  var B=$('admBody');
+  loadAlt().then(function(){
+    var F=ADM.fa,A=ADM.alt;
+    var uniq=function(k){var o={};A.forEach(function(x){if(x[k])o[x[k]]=1});return Object.keys(o).sort(function(a,b){return a.localeCompare(b,'pt')})};
+    var sel=function(id,lab,k,v){return '<select id="'+id+'" aria-label="'+lab+'" style="width:auto"><option value="">'+lab+'</option>'+uniq(k).map(function(o){return '<option'+(o===v?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'</select>'};
+    B.innerHTML='<div class="row" style="justify-content:space-between;margin-bottom:10px"><h2>Alterações</h2><button type="button" class="btn sm" id="xRec">Atualizar</button></div>'+
+      '<p class="muted" style="margin:-4px 0 10px">Quem fez o quê e quando, nas duas planilhas (abas <b>Alterações</b>). Começou a contar em 10/12/2026.</p>'+
+      '<div class="ibar"><input id="xq" type="search" placeholder="Buscar item ou detalhe…" value="'+esc(F.q)+'">'+sel('xUsr','Todos os usuários','usuario',F.usr)+sel('xSis','Manutenção e inventário','sistema',F.sis)+sel('xAc','Todas as ações','acao',F.acao)+
+      '<select id="xPer" aria-label="Período" style="width:auto"><option value="tudo">Todo o período</option><option value="mes">Este mês</option><option value="30d">Últimos 30 dias</option></select></div>'+
+      '<div class="ind" id="xRes" style="margin:0 0 14px"></div><div class="cnt" id="xCnt"></div><div class="list altl" id="xLs"></div>'+
+      '<div class="row" style="justify-content:center;margin-top:12px"><button type="button" class="btn" id="xMais" hidden>Mostrar mais</button></div>';
+    $('xPer').value=F.per||'tudo';
+    var up=function(){F.q=$('xq').value;F.usr=$('xUsr').value;F.sis=$('xSis').value;F.acao=$('xAc').value;F.per=$('xPer').value;ADM.vis=30;altList()};
+    ['xq','xUsr','xSis','xAc','xPer'].forEach(function(id){$(id).addEventListener(id==='xq'?'input':'change',up)});
+    $('xRec').onclick=function(){ADM.alt=null;B.innerHTML='<p class="load">Carregando…</p>';admAlt()};
+    $('xMais').onclick=function(){ADM.vis+=30;altList()};
+    ADM.vis=30;altList();
+  }).catch(function(e){B.innerHTML=erroCarga(e)});
+}
+function altList(){
+  var F=ADM.fa,Q=sem(F.q).trim();
+  var L=ADM.alt.filter(function(x){return (!F.usr||x.usuario===F.usr)&&(!F.sis||x.sistema===F.sis)&&(!F.acao||x.acao===F.acao)&&(!F.per||noPeriodo(x.quando,F.per))&&(!Q||sem([x.item,x.detalhes,x.acao].join(' ')).indexOf(Q)>=0)});
+  $('xRes').innerHTML='<div class="card"><h3>Por pessoa</h3>'+barras(contar(L,function(x){return x.usuario}),8,'Nenhuma alteração.')+'</div><div class="card"><h3>Por tipo de alteração</h3>'+barras(contar(L,function(x){return x.acao}),10,'Nenhuma alteração.')+'</div>';
+  $('xCnt').textContent=L.length+' alteraç'+(L.length===1?'ão':'ões')+(L.length!==ADM.alt.length?' de '+ADM.alt.length:'');
+  $('xMais').hidden=L.length<=ADM.vis;
+  $('xLs').innerHTML=L.length?L.slice(0,ADM.vis).map(function(x){
+    var q=String(x.quando),dt=q.slice(8,10)+'/'+q.slice(5,7)+'/'+q.slice(0,4)+(q.length>10?' '+q.slice(11,16):'');
+    return '<div class="it"><div class="q1">'+esc(dt)+' · <b>'+esc(x.usuario)+'</b> · '+esc(x.sistema)+'</div><div class="nm" style="font-size:16px">'+esc(x.acao)+(x.item?' <span class="id">'+esc(x.item)+'</span>':'')+'</div>'+(x.detalhes?'<div class="s">'+esc(x.detalhes).split(' | ').join('<br>')+'</div>':'')+'</div>';
+  }).join(''):'<p class="load">Nenhuma alteração encontrada.</p>';
+}
+
 /* =================== INVENTÁRIO =================== */
-var FI={busca:'',status:'',setor:'',pat:'',sel:new Set()};
+var FI={busca:'',status:'',setor:'',pat:'',sel:new Set()},FLASH_I='';
 V.inventario=function(arg){
   if(arg){if(arg.indexOf('status:')===0){FI.status=arg.slice(7);FI.pat=''}else if(arg==='sem'){FI.pat='sem';FI.status=''}}
   if(!SESS.inv){app.innerHTML=aviso('inv');return}
@@ -792,7 +1037,7 @@ V.inventario=function(arg){
   loadInv().then(function(){
     if(SESS.man)loadMan().then(function(){if(R.name==='inventario'&&$('itab'))invTabela()}).catch(function(){});
     var setores=[];INVD.itens.forEach(function(i){if(i.setor&&setores.indexOf(i.setor)<0)setores.push(i.setor)});setores.sort(function(a,b){return a.localeCompare(b,'pt')});
-    app.innerHTML='<div class="row" style="justify-content:space-between;margin-bottom:10px"><h2>Inventário de equipamentos</h2><div class="row"><button type="button" class="btn sm" id="iRec">Atualizar</button><button type="button" class="btn pri" data-go="invform">+ Novo</button></div></div>'+
+    var fl=FLASH_I;FLASH_I='';app.innerHTML=(fl?'<div class="alerta">'+fl+'</div>':'')+'<div class="row" style="justify-content:space-between;margin-bottom:10px"><h2>Inventário de equipamentos</h2><div class="row"><button type="button" class="btn sm" id="iRec">Atualizar</button><button type="button" class="btn pri" data-go="invform">+ Novo</button></div></div>'+
       '<div class="ibar"><input id="ib" type="search" placeholder="Buscar patrimônio, tipo, modelo, setor, responsável…" value="'+esc(FI.busca)+'">'+
       '<select id="ist" aria-label="Status"><option value="">Todos os status</option>'+STATUS_INV.map(function(s){return '<option'+(s===FI.status?' selected':'')+'>'+s+'</option>'}).join('')+'</select>'+
       '<select id="ise" aria-label="Setor"><option value="">Todos os setores</option>'+setores.map(function(s){return '<option'+(s===FI.setor?' selected':'')+'>'+esc(s)+'</option>'}).join('')+'</select>'+
@@ -852,10 +1097,12 @@ V.item=function(pat){
      '<div class="card"><div class="row" style="justify-content:space-between"><h2>'+esc(i.patrimonio)+(i.semPatrimonio?' <span class="tag sp" style="font-size:13px;vertical-align:middle">sem patrimônio</span>':'')+'</h2>'+tagStatus(i.status)+'</div>'+
      '<dl class="ficha"><dt>Tipo</dt><dd>'+(esc(i.tipo)||'—')+'</dd><dt>Marca / modelo</dt><dd>'+(esc(i.modelo)||'—')+'</dd><dt>Setor</dt><dd>'+(esc(i.setor)||'—')+'</dd><dt>Responsável</dt><dd>'+(esc(i.responsavel)||'—')+'</dd>'+
      '<dt>Data de instalação</dt><dd>'+(esc(br(i.instalacao))||'—')+'</dd><dt>Observações</dt><dd>'+(esc(i.obs)||'—')+'</dd><dt>Último registro</dt><dd>'+esc(i.atualizadoEm)+(i.tecnico?' · '+esc(i.tecnico):'')+'</dd></dl>'+
-     '<div class="row" style="margin-top:14px"><button type="button" class="btn pri" data-go="'+rota('invform',i.patrimonio)+'">Editar</button><button type="button" class="btn" id="fiEtq">Imprimir etiqueta</button><button type="button" class="btn" data-go="inventario">Ver inventário completo</button></div></div>'+
+     '<div class="row" style="margin-top:14px"><button type="button" class="btn pri" data-go="'+rota('invform',i.patrimonio)+'">Editar</button><button type="button" class="btn" id="fiEtq">Imprimir etiqueta</button><button type="button" class="btn" data-go="inventario">Ver inventário completo</button>'+(SESS.admin?'<button type="button" class="btn perigo" id="fiExc">Excluir</button>':'')+'</div><p class="msg" id="fiMsg"></p></div>'+
      '<div class="card" id="fiMan"><h3>Manutenção</h3><p class="muted">Carregando…</p></div>';
     FLASH='';
     $('fiEtq').onclick=function(){SELINV=new Set([i.patrimonio]);go('etiquetas/inv')};
+    if($('fiExc'))$('fiExc').onclick=function(){confirmar(this,'Confirmar: excluir '+i.patrimonio+'?',function(){
+      return inv('excluir',{patrimonio:i.patrimonio}).then(function(){INVD.ok=false;FI.sel.delete(i.patrimonio);FLASH_I='Item <b>'+esc(i.patrimonio)+'</b> movido para a aba Excluídos da planilha do inventário.';go('inventario')})},$('fiMsg'))};
     fichaManut(i);
   }).catch(function(e){app.innerHTML=erroCarga(e)});
 };
@@ -1045,7 +1292,8 @@ function gerarM(byId){
   msgM('Gerando…');$('mGerar').disabled=true;
   man({acao:'etiqueta',id:byId||'',dono:dono,patrimonio:pat,pc:pc,setor:$('mSetor').value.trim().toUpperCase()}).then(function(t){
     if(!$('mGerar'))return;$('mGerar').disabled=false;
-    if(t.indexOf('erro: PIN')===0){sair('Sua senha não é mais aceita. Entre novamente.');return}
+    if(erroAuth(t)){sair('Sua senha não é mais aceita. Entre novamente.');return}
+    if(erroTroca(t)){exigirTroca();return}
     var d=JSON.parse(t);
     if(!d.ok){msgM(esc(d.erro||'Não foi possível gerar.'));return}
     CUR=d;$('mPc').value=d.pc;var k=d.id.indexOf('-');$('mDono').value=d.id.slice(0,k);$('mPat').value=d.id.slice(k+1);if(!$('mSetor').value)$('mSetor').value=d.setor||'';msgM('');MLD.ok=false;LISTAM=null;drawMan();
