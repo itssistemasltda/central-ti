@@ -289,7 +289,16 @@ var SETORES=["Agência Transfusional","Almoxarifado","Ambulatório","Arquivo Mé
 var STATUS_INV=['Em uso','Em estoque','Em manutenção','Emprestado','Baixado'];
 /* tipos do inventário — a numeração ITS + ano de compra + código do tipo + sequência (ITS-202601001) é definida no Apps Script do Inventário (TIPO_COD) */
 var TIPOS_INV=['Computador','Notebook','Monitor','Impressora','Nobreak','Switch','Roteador','Telefone IP','Leitor de código de barras','Tablet','Projetor','Outro'];
-function proxITS(tipo,ano){
+function listaTipos(){
+  var T=INVD.tipos||{},k=Object.keys(T);
+  if(!k.length)return TIPOS_INV;
+  return k.filter(function(t){return t!=='Outro'}).sort(function(a,b){return (+T[a])-(+T[b])||a.localeCompare(b,'pt')}).concat(['Outro']);
+}
+/* tipo digitado em "Outro": devolve o tipo existente (sem acento/maiúsculas) ou '' se for novo */
+function tipoExistente(n){var x=sem(n).trim();return Object.keys(INVD.tipos||{}).filter(function(t){return t!=='Outro'&&sem(t)===x})[0]||''}
+function codNovoTipo(){var T=INVD.tipos||{},m=11;Object.keys(T).forEach(function(t){var c=+T[t];if(c<99&&c>m)m=c});return String(m+1).padStart(2,'0')}
+function proxITS(tipo,ano,novo){
+  if(tipo==='Outro'&&novo&&novo.trim()){var ex=tipoExistente(novo);if(ex)tipo=ex;else{if(!/^\d{4}$/.test(String(ano||'')))return '';return 'ITS-'+ano+codNovoTipo()+'001'}}
   var cod=INVD.tipos[tipo]||INVD.tipos['Outro'];if(!cod||!/^\d{4}$/.test(String(ano||'')))return '';
   var base='ITS-'+ano+cod,max=0;
   INVD.itens.forEach(function(i){var p=String(i.patrimonio||'').toUpperCase().replace(/\s+/g,'');if(p.indexOf(base)===0&&/^\d{3}$/.test(p.slice(base.length)))max=Math.max(max,+p.slice(base.length))});
@@ -1149,8 +1158,9 @@ V.invform=function(pat){
     app.innerHTML='<div class="card"><h2>'+(item?'Editar '+esc(item.patrimonio):'Novo equipamento')+'</h2><div id="fMsg"></div><div class="grade">'+
       '<div><label class="l" for="fPat">'+(sp?'Atribuir nº de patrimônio (hoje: '+esc(item.patrimonio)+')':'Nº de patrimônio')+'</label><input type="text" id="fPat"'+(item&&!sp?' disabled':'')+' value="'+esc(item&&!sp?item.patrimonio:(pre.patrimonio||''))+'" placeholder="'+esc(sp?'deixe em branco para continuar sem patrimônio':'escolha o tipo para ver o próximo número')+'">'+(item?'':'<p class="muted" style="margin:4px 0 0;font-size:13px">Em branco = número automático: ITS + ano de compra + tipo + sequência. Se digitar só números, fica ITS-números.</p>')+
       (item?'':'<label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px"><input type="checkbox" id="fSem" style="width:20px;height:20px;accent-color:var(--acc)"> Item sem patrimônio</label>')+'</div>'+
-      '<div><label class="l" for="fTipo">Tipo *</label><select id="fTipo"><option value="">Escolha o tipo</option>'+TIPOS_INV.concat(item&&item.tipo&&TIPOS_INV.indexOf(item.tipo)<0?[item.tipo]:[]).map(function(t){return '<option'+(item&&item.tipo===t?' selected':'')+'>'+esc(t)+'</option>'}).join('')+'</select></div>'+
-      '<div><label class="l" for="fAno">Ano de compra *</label><input type="number" id="fAno" inputmode="numeric" min="1990" max="'+(new Date().getFullYear()+1)+'" placeholder="Ex.: '+new Date().getFullYear()+'" value="'+esc(item?(item.ano||''):String(new Date().getFullYear()))+'"></div>'+
+      '<div><label class="l" for="fTipo">Tipo *</label><select id="fTipo"><option value="">Escolha o tipo</option>'+listaTipos().concat(item&&item.tipo&&listaTipos().indexOf(item.tipo)<0?[item.tipo]:[]).map(function(t){return '<option'+(item&&item.tipo===t?' selected':'')+'>'+esc(t)+'</option>'}).join('')+'</select></div>'+
+      '<div id="fTipoNovoW" hidden><label class="l" for="fTipoNovo">Qual é o tipo? *</label><input type="text" id="fTipoNovo" placeholder="Ex.: Webcam, Cadeira, Headset" autocomplete="off"><p class="muted" style="margin:4px 0 0;font-size:13px">Se for um tipo novo, ele entra na lista para os próximos cadastros.</p></div>'+
+      '<div><label class="l" for="fAno">Ano de compra <span id="fAnoReq">*</span></label><input type="number" id="fAno" inputmode="numeric" min="1990" max="'+(new Date().getFullYear()+1)+'" placeholder="Ex.: '+new Date().getFullYear()+'" value="'+esc(item?(item.ano||''):String(new Date().getFullYear()))+'"></div>'+
       '<div><label class="l" for="fModelo">Marca / modelo</label><input type="text" id="fModelo" placeholder="Ex.: Dell OptiPlex 3080" value="'+esc(item?item.modelo:'')+'"></div>'+
       '<div><label class="l" for="fSetor">Setor</label><input type="text" id="fSetor" list="lSetores" placeholder="Ex.: Recepção" value="'+esc(item?item.setor:(pre.setor||''))+'"></div>'+
       '<div><label class="l" for="fStatus">Status</label><select id="fStatus">'+STATUS_INV.map(function(s){return '<option'+(s===(item?item.status:'Em uso')?' selected':'')+'>'+s+'</option>'}).join('')+'</select></div>'+
@@ -1159,20 +1169,24 @@ V.invform=function(pat){
       '<div class="inteiro"><label class="l" for="fObs">Observações</label><textarea id="fObs">'+esc(item?item.obs:'')+'</textarea></div></div>'+
       '<div class="row" style="justify-content:flex-end;margin-top:16px"><button type="button" class="btn" id="fCancelar">Cancelar</button><button type="button" class="btn pri" id="fSalvar">Salvar</button></div></div>';
     var fs=$('fSem');
-    var phPat=function(){if(item&&!sp)return;var s=fs&&fs.checked;var t=$('fTipo').value;
-      $('fPat').placeholder=sp?'deixe em branco para continuar sem patrimônio':s?'será identificado como '+(INVD.proximoSP||'SP-00001'):(t?(proxITS(t,$('fAno').value)?'em branco = '+proxITS(t,$('fAno').value):'informe o ano de compra'):'escolha o tipo para ver o próximo número')};
+    var phPat=function(){var s=fs&&fs.checked;var t=$('fTipo').value;
+      $('fTipoNovoW').hidden=t!=='Outro';$('fAnoReq').hidden=!!(s||(item&&!sp));
+      if(item&&!sp)return;
+      var nv=$('fTipoNovo').value,px=proxITS(t,$('fAno').value,nv);
+      $('fPat').placeholder=sp?'deixe em branco para continuar sem patrimônio':s?'será identificado como '+(INVD.proximoSP||'SP-00001'):(t==='Outro'&&!nv.trim()?'informe qual é o tipo':t?(px?'em branco = '+px:'informe o ano de compra'):'escolha o tipo para ver o próximo número')};
     var vResp=function(){var e=$('fStatus').value==='Emprestado';$('fRespW').hidden=!e};
     if(fs)fs.onchange=function(){var s=fs.checked;$('fPat').disabled=s;if(s)$('fPat').value='';phPat()};
-    $('fTipo').onchange=phPat;$('fAno').oninput=phPat;$('fStatus').onchange=function(){vResp();if(!$('fRespW').hidden)$('fResp').focus()};
+    $('fTipo').onchange=function(){phPat();if(this.value==='Outro')$('fTipoNovo').focus()};$('fAno').oninput=phPat;$('fTipoNovo').oninput=phPat;$('fStatus').onchange=function(){vResp();if(!$('fRespW').hidden)$('fResp').focus()};
     phPat();vResp();
     $('fCancelar').onclick=function(){$('bVoltar').click()};
     $('fSalvar').onclick=function(){
       var it={patrimonio:item?item.patrimonio:$('fPat').value,novoPatrimonio:sp?$('fPat').value:'',semPatrimonio:!item&&!!(fs&&fs.checked),
-        tipo:$('fTipo').value,ano:$('fAno').value.trim(),modelo:$('fModelo').value,setor:$('fSetor').value,responsavel:$('fResp').value,status:$('fStatus').value,instalacao:$('fInst').value,obs:$('fObs').value};
+        tipo:$('fTipo').value,tipoNovo:$('fTipo').value==='Outro'?$('fTipoNovo').value.trim():'',ano:$('fAno').value.trim(),modelo:$('fModelo').value,setor:$('fSetor').value,responsavel:$('fResp').value,status:$('fStatus').value,instalacao:$('fInst').value,obs:$('fObs').value};
       var fm=$('fMsg');
       if(!it.tipo.trim()){fm.innerHTML='<p class="msg">Escolha o tipo do equipamento.</p>';$('fTipo').focus();return}
       var aa=new Date().getFullYear();
-      if(!item&&!it.ano){fm.innerHTML='<p class="msg">Informe o ano de compra do equipamento.</p>';$('fAno').focus();return}
+      if(it.tipo==='Outro'&&!it.tipoNovo){fm.innerHTML='<p class="msg">Informe qual é o tipo do equipamento.</p>';$('fTipoNovo').focus();return}
+      if(!item&&!it.ano&&!it.semPatrimonio){fm.innerHTML='<p class="msg">Informe o ano de compra do equipamento.</p>';$('fAno').focus();return}
       if(it.ano&&(!/^\d{4}$/.test(it.ano)||+it.ano<1990||+it.ano>aa+1)){fm.innerHTML='<p class="msg">Ano de compra inválido (use 4 dígitos, ex.: '+aa+').</p>';$('fAno').focus();return}
       if(it.status!=='Emprestado')it.responsavel='';
       else if(!it.responsavel.trim()){fm.innerHTML='<p class="msg">Informe o nome de quem está com o equipamento emprestado.</p>';$('fResp').focus();return}
