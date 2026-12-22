@@ -287,8 +287,14 @@ var LOGO_ETQ_INV='logo-etiqueta.png';  // etiqueta térmica do inventário
 var LOGO_ETQ_MAN='logo_pb.png';        // etiqueta de manutenção (ribbon)
 var SETORES=["Agência Transfusional","Almoxarifado","Ambulatório","Arquivo Médico","Assistente Social","Auditoria","Centro Cirúrgico","CME","Comunicação","Contabilidade","Contratos","COREME","Custos","Departamento Pessoal","DRG","Endoscopia / Colonoscopia","Farmácia","Faturamento","Fisioterapia","GAS","Gestão com Pessoas","HBS Unidade II","Imagem","Informática","Laboratório","Lanchonete","Lavanderia","Licitações","Limpeza e Higienização","Manutenção","Nefrologia","NIR","Núcleo de Gestão Estratégica","Nutrição","Odontologia","Prestação de contas","Psicologia","Recepção Ambulatorial","Recepção de Internação","RHC - Registro hospitalar de câncer","SCIH","Serviço de Hotelaria Hospitalar","Serviço de Nutrição e Dietética","SESMT","Superintendência","Telefonia","Tesouraria","UPA","UTI 3º ANDAR","UTI 4º ANDAR","UTI 5º ANDAR","Vitaplan","4° andar Ala A","4° andar Ala B","4° andar Ala C","5° andar Ala A","5° andar Ala B"].map(function(x){return x.toUpperCase()});
 var STATUS_INV=['Em uso','Em estoque','Em manutenção','Emprestado','Baixado'];
-/* tipos do inventário — a numeração (ITS-100001, ITS-300001…) é definida no Apps Script do Inventário */
+/* tipos do inventário — a numeração ITS + ano de compra + código do tipo + sequência (ITS-202601001) é definida no Apps Script do Inventário (TIPO_COD) */
 var TIPOS_INV=['Computador','Notebook','Monitor','Impressora','Nobreak','Switch','Roteador','Telefone IP','Leitor de código de barras','Tablet','Projetor','Outro'];
+function proxITS(tipo,ano){
+  var cod=INVD.tipos[tipo]||INVD.tipos['Outro'];if(!cod||!/^\d{4}$/.test(String(ano||'')))return '';
+  var base='ITS-'+ano+cod,max=0;
+  INVD.itens.forEach(function(i){var p=String(i.patrimonio||'').toUpperCase().replace(/\s+/g,'');if(p.indexOf(base)===0&&/^\d{3}$/.test(p.slice(base.length)))max=Math.max(max,+p.slice(base.length))});
+  return base+String(max+1).padStart(3,'0');
+}
 function patITS(p){p=String(p||'');return /^(ITS|SP)-/i.test(p)?p:'ITS-'+p.replace(/^ITS\s*-?\s*/i,'')}
 /* ==================================================== */
 
@@ -335,13 +341,13 @@ function inv(acao,dados){
 }
 
 /* dados em memória (cada sistema na sua planilha) */
-var INVD={ok:false,itens:[],proximos:{},proximoSP:'',p:null};
+var INVD={ok:false,itens:[],proximos:{},tipos:{},proximoSP:'',p:null};
 var MLD={ok:false,lista:[],p:null};
 function loadInv(force){
   if(!SESS||!SESS.inv)return Promise.resolve();
   if(INVD.ok&&!force)return Promise.resolve();
   if(INVD.p&&!force)return INVD.p;
-  INVD.p=inv('listar').then(function(j){INVD={ok:true,itens:j.itens||[],proximos:j.proximos||{},proximoSP:j.proximoSP||'',p:null};datalists()}).catch(function(e){INVD.p=null;throw e});
+  INVD.p=inv('listar').then(function(j){INVD={ok:true,itens:j.itens||[],proximos:j.proximos||{},tipos:j.tipos||{},proximoSP:j.proximoSP||'',p:null};datalists()}).catch(function(e){INVD.p=null;throw e});
   return INVD.p;
 }
 function loadMan(force){
@@ -1099,7 +1105,7 @@ V.item=function(pat){
     app.innerHTML=(FLASH?'<div class="alerta">'+FLASH+'</div>':'')+
      '<div class="card"><div class="row" style="justify-content:space-between"><h2>'+esc(i.patrimonio)+(i.semPatrimonio?' <span class="tag sp" style="font-size:13px;vertical-align:middle">sem patrimônio</span>':'')+'</h2>'+tagStatus(i.status)+'</div>'+
      '<dl class="ficha"><dt>Tipo</dt><dd>'+(esc(i.tipo)||'—')+'</dd><dt>Marca / modelo</dt><dd>'+(esc(i.modelo)||'—')+'</dd><dt>Setor</dt><dd>'+(esc(i.setor)||'—')+'</dd>'+(i.status==='Emprestado'?'<dt>Emprestado para</dt><dd>'+(esc(i.responsavel)||'—')+'</dd>':'')+
-     '<dt>Data de instalação</dt><dd>'+(esc(br(i.instalacao))||'—')+'</dd><dt>Observações</dt><dd>'+(esc(i.obs)||'—')+'</dd><dt>Último registro</dt><dd>'+esc(i.atualizadoEm)+(i.tecnico?' · '+esc(i.tecnico):'')+'</dd></dl>'+
+     '<dt>Ano de compra</dt><dd>'+(esc(i.ano)||'—')+'</dd><dt>Data de instalação</dt><dd>'+(esc(br(i.instalacao))||'—')+'</dd><dt>Observações</dt><dd>'+(esc(i.obs)||'—')+'</dd><dt>Último registro</dt><dd>'+esc(i.atualizadoEm)+(i.tecnico?' · '+esc(i.tecnico):'')+'</dd></dl>'+
      '<div class="row" style="margin-top:14px"><button type="button" class="btn pri" data-go="'+rota('invform',i.patrimonio)+'">Editar</button><button type="button" class="btn" id="fiEtq">Imprimir etiqueta</button><button type="button" class="btn" data-go="inventario">Ver inventário completo</button>'+(SESS.admin?'<button type="button" class="btn perigo" id="fiExc">Excluir</button>':'')+'</div><p class="msg" id="fiMsg"></p></div>'+
      '<div class="card" id="fiMan"><h3>Manutenção</h3><p class="muted">Carregando…</p></div>';
     FLASH='';
@@ -1141,9 +1147,10 @@ V.invform=function(pat){
     var pre=item?{}:(INVPRE||{});INVPRE=null;
     var sp=!!(item&&item.semPatrimonio);
     app.innerHTML='<div class="card"><h2>'+(item?'Editar '+esc(item.patrimonio):'Novo equipamento')+'</h2><div id="fMsg"></div><div class="grade">'+
-      '<div><label class="l" for="fPat">'+(sp?'Atribuir nº de patrimônio (hoje: '+esc(item.patrimonio)+')':'Nº de patrimônio')+'</label><input type="text" id="fPat"'+(item&&!sp?' disabled':'')+' value="'+esc(item&&!sp?item.patrimonio:(pre.patrimonio||''))+'" placeholder="'+esc(sp?'deixe em branco para continuar sem patrimônio':'escolha o tipo para ver o próximo número')+'">'+(item?'':'<p class="muted" style="margin:4px 0 0;font-size:13px">Em branco = número automático pelo tipo. Se digitar só números, fica ITS-números.</p>')+
+      '<div><label class="l" for="fPat">'+(sp?'Atribuir nº de patrimônio (hoje: '+esc(item.patrimonio)+')':'Nº de patrimônio')+'</label><input type="text" id="fPat"'+(item&&!sp?' disabled':'')+' value="'+esc(item&&!sp?item.patrimonio:(pre.patrimonio||''))+'" placeholder="'+esc(sp?'deixe em branco para continuar sem patrimônio':'escolha o tipo para ver o próximo número')+'">'+(item?'':'<p class="muted" style="margin:4px 0 0;font-size:13px">Em branco = número automático: ITS + ano de compra + tipo + sequência. Se digitar só números, fica ITS-números.</p>')+
       (item?'':'<label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px"><input type="checkbox" id="fSem" style="width:20px;height:20px;accent-color:var(--acc)"> Item sem patrimônio</label>')+'</div>'+
       '<div><label class="l" for="fTipo">Tipo *</label><select id="fTipo"><option value="">Escolha o tipo</option>'+TIPOS_INV.concat(item&&item.tipo&&TIPOS_INV.indexOf(item.tipo)<0?[item.tipo]:[]).map(function(t){return '<option'+(item&&item.tipo===t?' selected':'')+'>'+esc(t)+'</option>'}).join('')+'</select></div>'+
+      '<div><label class="l" for="fAno">Ano de compra *</label><input type="number" id="fAno" inputmode="numeric" min="1990" max="'+(new Date().getFullYear()+1)+'" placeholder="Ex.: '+new Date().getFullYear()+'" value="'+esc(item?(item.ano||''):String(new Date().getFullYear()))+'"></div>'+
       '<div><label class="l" for="fModelo">Marca / modelo</label><input type="text" id="fModelo" placeholder="Ex.: Dell OptiPlex 3080" value="'+esc(item?item.modelo:'')+'"></div>'+
       '<div><label class="l" for="fSetor">Setor</label><input type="text" id="fSetor" list="lSetores" placeholder="Ex.: Recepção" value="'+esc(item?item.setor:(pre.setor||''))+'"></div>'+
       '<div><label class="l" for="fStatus">Status</label><select id="fStatus">'+STATUS_INV.map(function(s){return '<option'+(s===(item?item.status:'Em uso')?' selected':'')+'>'+s+'</option>'}).join('')+'</select></div>'+
@@ -1153,17 +1160,20 @@ V.invform=function(pat){
       '<div class="row" style="justify-content:flex-end;margin-top:16px"><button type="button" class="btn" id="fCancelar">Cancelar</button><button type="button" class="btn pri" id="fSalvar">Salvar</button></div></div>';
     var fs=$('fSem');
     var phPat=function(){if(item&&!sp)return;var s=fs&&fs.checked;var t=$('fTipo').value;
-      $('fPat').placeholder=sp?'deixe em branco para continuar sem patrimônio':s?'será identificado como '+(INVD.proximoSP||'SP-00001'):(t?'em branco = '+(INVD.proximos[t]||'número automático'):'escolha o tipo para ver o próximo número')};
+      $('fPat').placeholder=sp?'deixe em branco para continuar sem patrimônio':s?'será identificado como '+(INVD.proximoSP||'SP-00001'):(t?(proxITS(t,$('fAno').value)?'em branco = '+proxITS(t,$('fAno').value):'informe o ano de compra'):'escolha o tipo para ver o próximo número')};
     var vResp=function(){var e=$('fStatus').value==='Emprestado';$('fRespW').hidden=!e};
     if(fs)fs.onchange=function(){var s=fs.checked;$('fPat').disabled=s;if(s)$('fPat').value='';phPat()};
-    $('fTipo').onchange=phPat;$('fStatus').onchange=function(){vResp();if(!$('fRespW').hidden)$('fResp').focus()};
+    $('fTipo').onchange=phPat;$('fAno').oninput=phPat;$('fStatus').onchange=function(){vResp();if(!$('fRespW').hidden)$('fResp').focus()};
     phPat();vResp();
     $('fCancelar').onclick=function(){$('bVoltar').click()};
     $('fSalvar').onclick=function(){
       var it={patrimonio:item?item.patrimonio:$('fPat').value,novoPatrimonio:sp?$('fPat').value:'',semPatrimonio:!item&&!!(fs&&fs.checked),
-        tipo:$('fTipo').value,modelo:$('fModelo').value,setor:$('fSetor').value,responsavel:$('fResp').value,status:$('fStatus').value,instalacao:$('fInst').value,obs:$('fObs').value};
+        tipo:$('fTipo').value,ano:$('fAno').value.trim(),modelo:$('fModelo').value,setor:$('fSetor').value,responsavel:$('fResp').value,status:$('fStatus').value,instalacao:$('fInst').value,obs:$('fObs').value};
       var fm=$('fMsg');
       if(!it.tipo.trim()){fm.innerHTML='<p class="msg">Escolha o tipo do equipamento.</p>';$('fTipo').focus();return}
+      var aa=new Date().getFullYear();
+      if(!item&&!it.ano){fm.innerHTML='<p class="msg">Informe o ano de compra do equipamento.</p>';$('fAno').focus();return}
+      if(it.ano&&(!/^\d{4}$/.test(it.ano)||+it.ano<1990||+it.ano>aa+1)){fm.innerHTML='<p class="msg">Ano de compra inválido (use 4 dígitos, ex.: '+aa+').</p>';$('fAno').focus();return}
       if(it.status!=='Emprestado')it.responsavel='';
       else if(!it.responsavel.trim()){fm.innerHTML='<p class="msg">Informe o nome de quem está com o equipamento emprestado.</p>';$('fResp').focus();return}
       $('fSalvar').disabled=true;fm.innerHTML='<p class="muted">Salvando…</p>';
