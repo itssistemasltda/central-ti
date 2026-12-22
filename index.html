@@ -223,6 +223,27 @@ table.inv{width:100%;border-collapse:collapse;background:var(--card);border:1px 
 .det{grid-column:1/-1;margin-top:6px;background:var(--bg);border-radius:10px;padding:8px 10px}
 .det dl.ficha{margin:0;font-size:14px}
 
+/* ---------- diagnóstico ---------- */
+.dg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:10px}
+.dg button{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;text-align:left;cursor:pointer;min-height:76px}
+.dg button:hover{border-color:var(--acc)}
+.dg b{display:block;font-size:17px}
+.dg span{color:var(--mut);font-size:14px}
+.cuid{margin-bottom:14px}
+.cuid summary{cursor:pointer;font-weight:600;min-height:28px}
+.cuid ul,.dgpassos{margin:8px 0 0;padding-left:20px}
+.cuid li,.dgpassos li{margin:6px 0;overflow-wrap:anywhere}
+.trilha{list-style:none;margin:0 0 14px;padding:0 0 0 14px;border-left:3px solid var(--acc)}
+.trilha li{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;padding:4px 0}
+.trilha b{white-space:nowrap;flex:none}
+.dgq h2{margin:4px 0 8px}
+.dgops{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.dgops .btn{min-height:60px;font-size:18px;border:1.5px solid var(--acc)}
+.dgmsg{min-height:150px}
+.fxno{padding:12px 0;border-top:1px solid var(--line)}
+.fxno:first-child{border-top:0}
+.fxno p{margin:4px 0 0;padding-left:14px;font-size:14px}
+
 #areaImpressao{display:none}
 @media print{
   body{background:#fff}
@@ -247,6 +268,7 @@ table.inv{width:100%;border-collapse:collapse;background:var(--card);border:1px 
   <nav class="tabs" id="tabs" hidden>
     <button class="tab" data-go="painel" data-g="painel">Painel</button>
     <button class="tab" data-go="manut" data-g="manut">Registrar manutenção</button>
+    <button class="tab" data-go="diagnostico" data-g="diagnostico">Diagnóstico</button>
     <button class="tab" data-go="cadastros" data-g="cadastros">Cadastros</button>
     <button class="tab" data-go="inventario" data-g="inventario">Inventário</button>
     <button class="tab" data-go="etiquetas" data-g="etiquetas">Etiquetas</button>
@@ -274,6 +296,7 @@ table.inv{width:100%;border-collapse:collapse;background:var(--card);border:1px 
 <datalist id="lResp"></datalist>
 
 <script src="qrcode.js"></script>
+<script src="diagnostico.js"></script>
 <script>
 (function(){
 'use strict';
@@ -392,8 +415,8 @@ function manDeInv(i){
 }
 
 /* =================== NAVEGAÇÃO =================== */
-var TITULOS={painel:'Painel',manut:'Registrar manutenção',cadastros:'Cadastros',equip:'Equipamento',inventario:'Inventário',item:'Ficha do equipamento',invform:'Cadastro do inventário',etiquetas:'Etiquetas',login:'Acesso',senha:'Minha senha',admin:'Administração'};
-var GRUPO={painel:'painel',manut:'manut',cadastros:'cadastros',equip:'cadastros',inventario:'inventario',item:'inventario',invform:'inventario',etiquetas:'etiquetas',admin:'admin'};
+var TITULOS={painel:'Painel',manut:'Registrar manutenção',diagnostico:'Diagnóstico',cadastros:'Cadastros',equip:'Equipamento',inventario:'Inventário',item:'Ficha do equipamento',invform:'Cadastro do inventário',etiquetas:'Etiquetas',login:'Acesso',senha:'Minha senha',admin:'Administração'};
+var GRUPO={painel:'painel',manut:'manut',diagnostico:'diagnostico',cadastros:'cadastros',equip:'cadastros',inventario:'inventario',item:'inventario',invform:'inventario',etiquetas:'etiquetas',admin:'admin'};
 var R={name:'painel',arg:''};
 var PEND='';
 function go(h){if(location.hash==='#'+h)route();else location.hash=h}
@@ -413,7 +436,7 @@ document.addEventListener('click',function(e){
 $('bMenu').onclick=function(e){
   e.stopPropagation();var m=$('menu'),abrir=m.hidden;m.hidden=!abrir;this.setAttribute('aria-expanded',String(abrir));
   if(!abrir)return;
-  var it=[['painel','Painel'],['manut','Registrar manutenção'],['cadastros','Cadastros de manutenção'],['inventario','Inventário de equipamentos'],['invform','Novo equipamento no inventário'],['etiquetas/inv','Etiquetas de patrimônio (45 × 15)'],['etiquetas/manut','Etiquetas de manutenção (QR)'],['senha',SESS&&SESS.admin?'Senhas (minha e dos técnicos)':'Trocar minha senha']];
+  var it=[['painel','Painel'],['manut','Registrar manutenção'],['diagnostico','Diagnóstico guiado'],['diagnostico/respostas','Respostas prontas'],['cadastros','Cadastros de manutenção'],['inventario','Inventário de equipamentos'],['invform','Novo equipamento no inventário'],['etiquetas/inv','Etiquetas de patrimônio (45 × 15)'],['etiquetas/manut','Etiquetas de manutenção (QR)'],['senha',SESS&&SESS.admin?'Senhas (minha e dos técnicos)':'Trocar minha senha']];
   if(SESS&&SESS.admin)it.splice(1,0,['admin','Administração: indicadores, registros e alterações']);
   m.innerHTML='<div class="who">'+(SESS&&SESS.admin?'Acesso':'Técnico')+': <b>'+esc(SESS?SESS.tecnico:'')+'</b></div>'+it.map(function(x){return '<button type="button" data-go="'+x[0]+'">'+x[1]+'</button>'}).join('')+'<hr><button type="button" id="mSair">Sair</button>';
   $('mSair').onclick=function(){m.hidden=true;sair()};
@@ -434,7 +457,7 @@ function route(){
   if(!SESS&&R.name!=='equip'){PEND=location.hash.slice(1);R.name='login';moldura();return telaLogin()}
   if(SESS&&SESS.troca&&R.name!=='senha'){if(R.name!=='login'&&R.name!=='painel')PEND=location.hash.slice(1);R.name='senha'}
   if(R.name==='admin'&&SESS&&!SESS.admin)R.name='painel';
-  moldura();scrollTo(0,0);
+  moldura();scrollTo(0,0);app.onclick=null;
   V[R.name](R.arg);
 }
 function aviso(mod){
@@ -554,7 +577,7 @@ V.painel=function(){
   var rasc=MF.temRascunho();
   app.innerHTML=(rasc?'<div class="draft"><span>Há um registro de manutenção em andamento ('+esc(rasc)+').</span><button type="button" class="link" data-go="manut">Continuar</button></div>':'')+
    '<h2>Olá, '+esc(SESS.tecnico)+'</h2>'+
-   '<div class="acoes"><button class="btn pri" data-go="manut">Registrar manutenção</button><button class="btn" data-go="invform">Novo equipamento</button><button class="btn" data-go="cadastros">Consultar cadastros</button><button class="btn" data-go="etiquetas">Imprimir etiquetas</button>'+(SESS.admin?'<button class="btn" data-go="admin">Administração</button>':'')+'</div>'+
+   '<div class="acoes"><button class="btn pri" data-go="manut">Registrar manutenção</button><button class="btn" data-go="diagnostico">Diagnosticar problema</button><button class="btn" data-go="invform">Novo equipamento</button><button class="btn" data-go="cadastros">Consultar cadastros</button><button class="btn" data-go="etiquetas">Imprimir etiquetas</button>'+(SESS.admin?'<button class="btn" data-go="admin">Administração</button>':'')+'</div>'+
    '<h3 style="margin-top:24px">Manutenção</h3>'+aviso('man')+'<div class="kpis" id="kM"><p class="muted">Carregando…</p></div>'+
    '<h3 style="margin-top:24px">Inventário</h3>'+aviso('inv')+'<div class="kpis" id="kI"><p class="muted">Carregando…</p></div>';
   var k=function(n,t,go,al){return '<button type="button" class="kpi'+(al&&n?' alert':'')+'" data-go="'+go+'"><b>'+n+'</b><span>'+t+'</span></button>'};
@@ -631,18 +654,19 @@ function showDraftNote(){
   if(bd)bd.onclick=function(){reset();D=null;showDraftNote();render();scrollTo(0,0)};
   if(bq)bq.onclick=function(){var f=PRE;reset();f();PRE=null;D=null;showDraftNote();render();scrollTo(0,0)};
 }
-/* pré-preenchimento: {id,pc,setor,dono,pat} */
+/* pré-preenchimento: {id,pc,setor,dono,pat,defeito} */
 function prefill(p){
-  var pid=String(p.id||'').toUpperCase(),ppc=String(p.pc||'').toUpperCase(),pst=String(p.setor||'').toUpperCase(),pdo=String(p.dono||'').toUpperCase(),ppa=String(p.pat||'');
-  if(!pid&&!ppc&&!ppa)return;
+  var pid=String(p.id||'').toUpperCase(),ppc=String(p.pc||'').toUpperCase(),pst=String(p.setor||'').toUpperCase(),pdo=String(p.dono||'').toUpperCase(),ppa=String(p.pat||''),pdf=String(p.defeito||'');
+  if(!pid&&!ppc&&!ppa&&!pdf)return;
   PRE=function(){
     if(ppc){A['Nome do computador']=ppc;A.__pc0=ppc}
     if(pid)A.__id=pid;
     if(SETORES.indexOf(pst)>=0)A['Setor']=pst;
     if(DONOS.indexOf(pdo)>=0)A['Tipo do Patrimônio']=pdo;
     if(ppa)A['Patrimônio']=ppa;
+    if(pdf){A['Tipo de Manutenção']='Eventual';A['Apresentava Defeito?']='Sim';A['Apresentava qual Defeito?']=pdf}
   };
-  PRE.nome=ppc||pid||(pdo+'-'+ppa);
+  PRE.nome=ppc||pid||(ppa?pdo+'-'+ppa:'este defeito');
   if(!emAndamento()||mode==='done'){reset();D=null;PRE();PRE=null}
   else D=D||{t:Date.now()};
 }
@@ -797,6 +821,65 @@ return {
 };
 })();
 V.manut=function(){MF.show()};
+
+/* =================== DIAGNÓSTICO GUIADO ===================
+   Conteúdo em diagnostico.js. O caminho fica no endereço: #diagnostico/lento:102
+   (cada número é a resposta escolhida), então o botão Voltar desfaz um passo. */
+V.diagnostico=function(arg){
+  var DG=window.DIAG;
+  if(!DG){app.innerHTML='<div class="card"><p class="muted">O arquivo diagnostico.js não foi encontrado. Confira se ele está na mesma pasta do index.html.</p></div>';return}
+  var abas=function(a){return '<div class="sub2"><button type="button" aria-pressed="'+(a==='f')+'" data-go="diagnostico">Fluxogramas</button><button type="button" aria-pressed="'+(a==='r')+'" data-go="diagnostico/respostas">Respostas prontas</button></div>'};
+  var fluxo=function(id){return DG.FLUXOS.filter(function(x){return x.id===id})[0]};
+  var ligarCopia=function(){app.onclick=function(e){
+    var b=e.target.closest('[data-copia]');if(!b)return;var t=$(b.dataset.copia),rot=b.dataset.rot||(b.dataset.rot=b.textContent);
+    var fim=function(ok){b.textContent=ok?'✓ Copiado':'Selecione e copie';setTimeout(function(){b.textContent=rot},2000)};
+    var antigo=function(){t.focus();t.select();var ok=false;try{ok=document.execCommand('copy')}catch(x){}fim(ok)};
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t.value).then(function(){fim(true)},antigo);else antigo();
+  }};
+  if(arg==='respostas'){
+    app.innerHTML=abas('r')+'<h2>Respostas prontas</h2><p class="muted" style="margin:6px 0 14px">Complete o que está entre [colchetes] antes de enviar.</p>'+
+      DG.RESPOSTAS.map(function(m,i){var x=m.x.replace('{causa}','[causa]').replace('{solucao}','[solução]').replace('{peca}','[peça]').replace('{onde}','em [local da falha]');
+        return '<div class="card"><label class="l" style="margin-top:0" for="rp'+i+'">'+esc(m.t)+'</label><textarea id="rp'+i+'" class="dgmsg" style="min-height:120px">'+esc(x)+'</textarea><div class="row" style="justify-content:flex-end;margin-top:8px"><button type="button" class="btn sm" data-copia="rp'+i+'">Copiar</button></div></div>'}).join('');
+    ligarCopia();return;
+  }
+  var k=arg.indexOf(':'),F=fluxo(k<0?arg:arg.slice(0,k)),resp=k<0?'':arg.slice(k+1);
+  if(!F){
+    app.innerHTML=abas('f')+'<details class="card cuid"><summary>Antes de mexer: cuidados</summary><ul>'+DG.CUIDADOS.map(function(c){return '<li>'+esc(c)+'</li>'}).join('')+'</ul></details>'+
+      '<h2 style="margin-bottom:12px">Qual é o problema?</h2><div class="dg">'+DG.FLUXOS.map(function(f){return '<button type="button" data-go="diagnostico/'+f.id+'"><b>'+esc(f.t)+'</b><span>'+esc(f.s)+'</span></button>'}).join('')+'</div>';
+    return;
+  }
+  app.className='narrow';
+  if(resp==='tudo'){
+    var ids=Object.keys(F.p),num=function(d){return ids.indexOf(d)+1};
+    app.innerHTML='<h2 style="margin-bottom:12px">'+esc(F.t)+': fluxograma completo</h2><div class="card">'+ids.map(function(id){var n=F.p[id];
+      return '<div class="fxno"><b>'+num(id)+'. '+esc(n.q)+'</b>'+n.o.map(function(o){var d=o[1],alvo=d.indexOf('fluxo:')===0?'ver "'+fluxo(d.slice(6)).t+'"':F.f[d]?F.f[d].c:'pergunta '+num(d);return '<p><b>'+esc(o[0])+'</b> → '+esc(alvo)+'</p>'}).join('')+'</div>'}).join('')+
+      '</div><div class="row" style="margin-top:14px"><button type="button" class="btn pri" data-go="diagnostico/'+F.id+'">Começar passo a passo</button></div>';
+    return;
+  }
+  /* refaz o caminho a partir das respostas */
+  var no=F.ini,feitas=[],usado='';
+  for(var i=0;i<resp.length;i++){var o=F.p[no]&&F.p[no].o[+resp[i]];if(!o||o[1].indexOf('fluxo:')===0)break;feitas.push([F.p[no].q,o[0]]);usado+=resp[i];no=o[1]}
+  var trilha=feitas.length?'<ol class="trilha">'+feitas.map(function(x){return '<li><span>'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></li>'}).join('')+'</ol>':'';
+  var topo='<div class="row" style="justify-content:space-between;margin-bottom:10px"><b>'+esc(F.t)+'</b><button type="button" class="link" data-go="diagnostico">Trocar problema</button></div>'+trilha;
+  var P=F.p[no];
+  if(P){
+    app.innerHTML=topo+'<div class="card dgq"><div class="step">Pergunta '+(feitas.length+1)+'</div><h2>'+esc(P.q)+'</h2>'+(P.d?'<p class="muted" style="margin:0">'+esc(P.d)+'</p>':'')+
+      '<div class="dgops">'+P.o.map(function(o,i){var d=o[1];return '<button type="button" class="btn" data-go="diagnostico/'+(d.indexOf('fluxo:')===0?d.slice(6):F.id+':'+usado+i)+'">'+esc(o[0])+'</button>'}).join('')+'</div></div>'+
+      '<div class="row" style="margin-top:8px"><button type="button" class="link" data-go="diagnostico/'+F.id+':tudo">Ver fluxograma completo</button></div>';
+    return;
+  }
+  var Z=F.f[no],M=DG.RESPOSTAS.filter(function(m){return m.id===Z.m})[0];
+  var min=function(t){return /^[A-ZÀ-Ú]{2}/.test(t)?t:t.charAt(0).toLowerCase()+t.slice(1)};
+  var msg=M.x.replace('{causa}',min(Z.c)).replace('{solucao}',Z.s||'[solução]').replace('{peca}',Z.p||'[peça]').replace('{onde}',Z.x||'em [local da falha]');
+  var resumo='Problema: '+F.t+'\nTestes:\n'+feitas.map(function(x){return '- '+x[0]+' '+x[1]}).join('\n')+'\nCausa provável: '+Z.c+'\nSolução: '+(Z.s||'[preencher]')+'\nTécnico: '+SESS.tecnico+'\nData: '+br(today());
+  app.innerHTML=topo+(Z.u?'<div class="alerta"><b>Atenção:</b> faça estes passos na ordem, antes de qualquer outra coisa.</div>':'')+
+    '<div class="card dgq"><div class="step">Causa provável</div><h2>'+esc(Z.c)+'</h2><h3 style="margin-top:14px">O que fazer</h3><ol class="dgpassos">'+Z.a.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ol></div>'+
+    '<div class="card"><label class="l" style="margin-top:0" for="dgM">Mensagem para o usuário: '+esc(min(M.t))+'</label><p class="muted" style="margin:0 0 8px">Confira e complete os [colchetes] antes de enviar.</p><textarea id="dgM" class="dgmsg">'+esc(msg)+'</textarea><div class="row" style="justify-content:flex-end;margin-top:8px"><button type="button" class="btn sm" data-copia="dgM">Copiar mensagem</button></div></div>'+
+    '<div class="card"><label class="l" style="margin-top:0" for="dgR">Resumo técnico</label><textarea id="dgR" class="dgmsg">'+esc(resumo)+'</textarea><div class="row" style="justify-content:flex-end;margin-top:8px"><button type="button" class="btn sm" data-copia="dgR">Copiar resumo</button></div></div>'+
+    '<div class="row" style="margin-top:14px"><button type="button" class="btn pri" id="dgReg">Registrar manutenção</button><button type="button" class="btn" data-go="diagnostico">Novo diagnóstico</button></div>';
+  ligarCopia();
+  $('dgReg').onclick=function(){MF.registrar({defeito:F.def})};
+};
 
 /* =================== CADASTROS (manutenção) =================== */
 var FC={q:'',setor:'',f:'todos'};
